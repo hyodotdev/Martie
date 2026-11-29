@@ -182,6 +182,62 @@ async function probe() {
           'which the API does not show',
       );
     }
+    // TEMPORARY diagnostic (reverted before merge): which writes does the
+    // API accept on an edit whose binary is an app bundle?
+    if (
+      process.env.AMAZON_PROBE_WRITES === '1' &&
+      created &&
+      apks.length === 1
+    ) {
+      const show = (label, r) =>
+        console.log(
+          `${label} -> ${r.status} ${JSON.stringify(r.body)?.slice(0, 600)}`,
+        );
+      const base = `/edits/${edit.id}`;
+      const target = `${base}/apks/${apks[0].id}/targeting`;
+      const t = await call('GET', target);
+      show(
+        'PUT targeting (unchanged)',
+        await call('PUT', target, {
+          ...json(t.body),
+          headers: {'Content-Type': 'application/json', 'If-Match': t.etag},
+          soft: true,
+        }),
+      );
+      const l = await call('GET', `${base}/listings/en-US`);
+      console.log(
+        `Listing keys: ${Object.keys(l.body ?? {}).join(', ')}; recentChanges ${JSON.stringify(l.body?.recentChanges)}`,
+      );
+      show(
+        'PUT listing (unchanged)',
+        await call('PUT', `${base}/listings/en-US`, {
+          ...json(l.body),
+          headers: {'Content-Type': 'application/json', 'If-Match': l.etag},
+          soft: true,
+        }),
+      );
+      show(
+        'Validate (binary untouched)',
+        await call('POST', `${base}/validate`, {soft: true}),
+      );
+      const one = await call('GET', `${base}/apks/${apks[0].id}`, {soft: true});
+      show('GET binary', one);
+      show(
+        'DELETE binary',
+        await call('DELETE', `${base}/apks/${apks[0].id}`, {
+          headers: {'If-Match': one.etag},
+          soft: true,
+        }),
+      );
+      show(
+        'Binaries after delete',
+        await call('GET', `${base}/apks`, {soft: true}),
+      );
+      show(
+        'Validate (no binary)',
+        await call('POST', `${base}/validate`, {soft: true}),
+      );
+    }
   } finally {
     if (created) {
       await deleteEdit(edit.id);
