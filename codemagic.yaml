@@ -621,7 +621,7 @@ workflows:
           node scripts/stores/amazon-appstore.mjs check
           node scripts/stores/amazon-appstore.mjs plan
           if [[ '${{ inputs.amazon_probe }}' == [Tt]rue ]]; then
-            AMAZON_PROBE_WRITES=1 node scripts/stores/amazon-appstore.mjs probe
+            node scripts/stores/amazon-appstore.mjs probe
           fi
       - name: Check the Horizon variables
         script: |
