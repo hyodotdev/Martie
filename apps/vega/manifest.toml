@@ -3,7 +3,7 @@ schema-version = 1
 [package]
 id = "dev.hyo.martie"
 title = "Martie"
-version = "2.2.0"
+version = "2.9.0"
 icon = "@image/Martie.png"
 
 [components]
