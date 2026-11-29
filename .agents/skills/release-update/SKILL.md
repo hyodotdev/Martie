@@ -103,9 +103,13 @@ the code for this version, or they reuse the previous release's code.
 - `amazon-production`: universal armeabi-v7a + arm64 APK (the App Submission
   API takes no AABs), checked for the upload key and versionCode, then
   `scripts/stores/amazon-appstore.mjs upload`: replaces the binary in the open
-  edit (keeping its device targeting, re-applied from the previous binary if
-  Amazon dropped any), sets each listing's release notes in its language, and
-  validates. The edit stays open; the `submit` input commits it, which is
+  edit, or deletes it and uploads the APK if Amazon refuses the replace (the
+  live binary may be an app bundle from the console). It carries the previous
+  binary's device targeting over: only devices that were targeted stay
+  targeted (Fire tablets; Fire TVs stay off), and the log names tablets the
+  new binary dropped or newly supports. It then sets each listing's release
+  notes in its language and validates. A failed run deletes the edit it
+  created; the `rehearse` input uploads, validates and always deletes it. The edit stays open; the `submit` input commits it, which is
   the review submission. The API returns 412 while a version is in review, so
   ship the next version only after the previous one is live.
   `node scripts/stores/amazon-appstore.mjs plan` (read-only) shows the open or

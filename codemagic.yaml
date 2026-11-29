@@ -340,7 +340,8 @@ workflows:
   # APKs only, so this builds a universal armeabi-v7a + arm64 APK. The script
   # replaces the binary in the open edit (keeping its device targeting), sets
   # the release notes and validates; the edit is committed (sent to review)
-  # only with `submit` on.
+  # only with `submit` on. `rehearse` runs the same upload and then deletes
+  # the edit, to try the path without leaving a draft version.
   amazon-production:
     name: Fire OS production (Amazon Appstore edit)
     instance_type: mac_mini_m2
@@ -356,6 +357,10 @@ workflows:
         default: true
       submit:
         description: Commit the edit, sending it to Amazon review
+        type: boolean
+        default: false
+      rehearse:
+        description: Rehearsal (upload and validate, then delete the edit)
         type: boolean
         default: false
     environment:
@@ -408,7 +413,8 @@ workflows:
           set -euo pipefail
           [[ '${{ inputs.upload }}' == [Tt]rue ]] || { echo "Upload is off"; exit 0; }
           args=(upload --file build/martie-amazon.apk --notes-file build/release-notes.txt)
-          [[ '${{ inputs.submit }}' == [Tt]rue ]] && args+=(--submit)
+          if [[ '${{ inputs.rehearse }}' == [Tt]rue ]]; then args+=(--discard)
+          elif [[ '${{ inputs.submit }}' == [Tt]rue ]]; then args+=(--submit); fi
           node scripts/stores/amazon-appstore.mjs "${args[@]}"
     artifacts:
       - build/*.apk
