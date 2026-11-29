@@ -64,3 +64,30 @@ test('every committed release-notes file is valid', () => {
     assert.deepEqual(problems, [], file);
   }
 });
+
+test('store sections replace the shared notes for that store only', () => {
+  const withStores = {
+    ...notes,
+    stores: {appStore: {en: 'Quiz fix', ko: '퀴즈 수정'}},
+  };
+  assert.equal(notesFor('ko', withStores, '', 'appStore'), '퀴즈 수정');
+  assert.equal(notesFor('ja', withStores, '', 'appStore'), 'Quiz fix');
+  assert.equal(
+    notesFor('ko-KR', withStores, '', 'amazon'),
+    '새 퀴즈 연속 기록',
+  );
+  assert.equal(notesFor('ko-KR', withStores), '새 퀴즈 연속 기록');
+  assert.deepEqual(
+    ascChanges('2.9.0', withStores).operations.map(
+      (op) => op.attributes.whatsNew,
+    ),
+    ['Quiz fix', '퀴즈 수정', 'Quiz fix'],
+  );
+  assert.deepEqual(validateNotes(withStores), []);
+  assert.deepEqual(validateNotes({...notes, stores: {steam: {en: 'x'}}}), [
+    'unknown store steam',
+  ]);
+  assert.deepEqual(validateNotes({...notes, stores: {appStore: {ko: 'x'}}}), [
+    'stores.appStore.en is required',
+  ]);
+});

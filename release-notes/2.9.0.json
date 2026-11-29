@@ -7,5 +7,29 @@
   "fr": "Les bonnes réponses comptent désormais toujours : les quiz sont corrigés dans l'ordre des choix que vous avez vus. Sur Amazon Fire et Meta Quest, l'invite de mise à jour ouvre maintenant leur propre boutique d'applications.",
   "th": "คำตอบที่ถูกจะถูกนับเสมอ: ระบบตรวจคำตอบตามลำดับตัวเลือกที่คุณเห็น และบน Amazon Fire กับ Meta Quest การแจ้งเตือนอัปเดตจะเปิดร้านแอปของอุปกรณ์นั้นแล้ว",
   "tw": "答對的題目現在一定會算對：測驗會依你看到的選項順序評分。在 Amazon Fire 與 Meta Quest 上，更新提示現在會開啟各自的應用程式商店。",
-  "vi": "Câu trả lời đúng giờ luôn được tính: bài trắc nghiệm được chấm theo thứ tự lựa chọn bạn đã thấy. Trên Amazon Fire và Meta Quest, thông báo cập nhật giờ mở đúng cửa hàng ứng dụng của thiết bị."
+  "vi": "Giờ đây câu trả lời đúng luôn được tính điểm: bài trắc nghiệm được chấm theo thứ tự lựa chọn bạn đã thấy. Trên Amazon Fire và Meta Quest, thông báo cập nhật giờ mở đúng cửa hàng ứng dụng của thiết bị.",
+  "stores": {
+    "appStore": {
+      "en": "Correct answers now always count: quizzes are graded in the option order you saw.",
+      "ko": "이제 정답은 항상 정답으로 기록돼요. 화면에 보인 보기 순서대로 채점해요.",
+      "ja": "正解が必ず正解として記録されるようになりました。表示された選択肢の順番で採点します。",
+      "de": "Richtige Antworten zählen jetzt immer: Quizze werden in der Reihenfolge der Antworten bewertet, die du gesehen hast.",
+      "es": "Las respuestas correctas ahora siempre cuentan: los cuestionarios se califican en el orden de opciones que viste.",
+      "fr": "Les bonnes réponses comptent désormais toujours : les quiz sont corrigés dans l'ordre des choix que vous avez vus.",
+      "th": "คำตอบที่ถูกจะถูกนับเสมอ: ระบบตรวจคำตอบตามลำดับตัวเลือกที่คุณเห็น",
+      "tw": "答對的題目現在一定會算對：測驗會依你看到的選項順序評分。",
+      "vi": "Giờ đây câu trả lời đúng luôn được tính điểm: bài trắc nghiệm được chấm theo thứ tự lựa chọn bạn đã thấy."
+    },
+    "googlePlay": {
+      "en": "Correct answers now always count: quizzes are graded in the option order you saw.",
+      "ko": "이제 정답은 항상 정답으로 기록돼요. 화면에 보인 보기 순서대로 채점해요.",
+      "ja": "正解が必ず正解として記録されるようになりました。表示された選択肢の順番で採点します。",
+      "de": "Richtige Antworten zählen jetzt immer: Quizze werden in der Reihenfolge der Antworten bewertet, die du gesehen hast.",
+      "es": "Las respuestas correctas ahora siempre cuentan: los cuestionarios se califican en el orden de opciones que viste.",
+      "fr": "Les bonnes réponses comptent désormais toujours : les quiz sont corrigés dans l'ordre des choix que vous avez vus.",
+      "th": "คำตอบที่ถูกจะถูกนับเสมอ: ระบบตรวจคำตอบตามลำดับตัวเลือกที่คุณเห็น",
+      "tw": "答對的題目現在一定會算對：測驗會依你看到的選項順序評分。",
+      "vi": "Giờ đây câu trả lời đúng luôn được tính điểm: bài trắc nghiệm được chấm theo thứ tự lựa chọn bạn đã thấy."
+    }
+  }
 }

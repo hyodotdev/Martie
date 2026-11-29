@@ -511,7 +511,7 @@ workflows:
           [[ '${{ inputs.upload }}' == [Tt]rue ]] || { echo "Upload is off"; exit 0; }
           test -n "${HORIZON_APP_SECRET:-}" || { echo "HORIZON_APP_SECRET is missing from martie_production"; exit 1; }
           # One language only: the English notes, or the tag message.
-          notes=$(node scripts/stores/release-notes.mjs text en-US \
+          notes=$(node scripts/stores/release-notes.mjs text en-US --store horizon \
             --fallback-file build/release-notes.txt)
           release='${{ inputs.release }}'
           case "$release" in

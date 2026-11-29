@@ -18,7 +18,9 @@ Report upload, review, approval, and public release as separate states.
    commit them as `release-notes/<version>.json` before tagging (format in
    `release-notes/README.md`): `en` plus every store listing language (today
    ko and ja; the other `assets/langs` codes are welcome), at most 500
-   characters each. `bun run test:stores` validates the file. Without it,
+   characters each. Put a fix only some stores ship under `stores` (for example
+   `stores.appStore`): App Store metadata may not name other platforms.
+   `bun run test:stores` validates the file. Without it,
    every store falls back to the tag message in one language.
 4. Preserve unrelated changes and existing credentials. Never print secrets.
 
