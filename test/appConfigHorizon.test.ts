@@ -28,4 +28,14 @@ describe('Horizon app config', () => {
       'android.permission.READ_PHONE_STATE',
     );
   });
+
+  it('exposes the app id for the store link only on Horizon builds', () => {
+    expect(
+      loadConfig({HORIZON_OS: '1', META_HORIZON_APP_ID: '1'}).extra,
+    ).toMatchObject({iapStore: 'horizon', horizonAppId: '1'});
+    expect(
+      loadConfig({HORIZON_OS: '', META_HORIZON_APP_ID: '1'}).extra
+        ?.horizonAppId,
+    ).toBeUndefined();
+  });
 });

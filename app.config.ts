@@ -333,6 +333,7 @@ export default ({config}: ConfigContext): ExpoConfig => ({
       : isAmazonAppstoreBuild
         ? 'amazon'
         : 'google',
+    horizonAppId: isHorizonOsBuild ? metaHorizonAppId : undefined,
     ROOT_URL: process.env.ROOT_URL,
     expoProjectId: process.env.expoProjectId,
     eas: {projectId: '89e8816c-1b59-4336-b3ea-110469262de7'},

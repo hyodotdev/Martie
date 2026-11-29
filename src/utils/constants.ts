@@ -30,3 +30,5 @@ export const APP_STORE_URLS = {
   ios: 'https://apps.apple.com/app/id6740057833',
   android: `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE_NAME}`,
 };
+export const AMAZON_APPSTORE_URL = `https://www.amazon.com/gp/mas/dl/android?p=${ANDROID_PACKAGE_NAME}`;
+export const HORIZON_STORE_URL_BASE = 'https://www.meta.com/experiences';
