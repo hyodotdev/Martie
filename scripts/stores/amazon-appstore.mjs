@@ -5,7 +5,7 @@
 //   node scripts/stores/amazon-appstore.mjs check
 //   node scripts/stores/amazon-appstore.mjs plan
 //   node scripts/stores/amazon-appstore.mjs probe
-//   node scripts/stores/amazon-appstore.mjs upload --file app.apk --notes-file notes.txt [--submit | --discard]
+//   node scripts/stores/amazon-appstore.mjs upload --file app.apk --notes-file notes.txt [--version-code N] [--submit | --discard]
 //
 // `check` proves the credentials work. `plan` reads the open (or previous)
 // edit and prints what `upload` would change, writing nothing. `probe` shows
@@ -21,6 +21,8 @@
 // the edit, which sends it to Amazon review. `--discard` is a rehearsal: it
 // reports the validation result and deletes the edit it created. A failed
 // run also deletes the edit it created, so a rerun starts clean.
+// `--version-code` stops the run before it touches the edit when the live
+// binary already has that code or a higher one: Amazon takes each code once.
 //
 // Reads AMAZON_CLIENT_ID and AMAZON_CLIENT_SECRET (the App Submission API
 // security profile) and AMAZON_APP_ID (defaults to the package name). The API
@@ -42,6 +44,7 @@ const {positionals, values} = parseArgs({
     'notes-file': {type: 'string'},
     submit: {type: 'boolean', default: false},
     discard: {type: 'boolean', default: false},
+    'version-code': {type: 'string'},
   },
 });
 const command = positionals[0];
@@ -280,6 +283,14 @@ async function fillEdit(editId, {fallback, notes}) {
     );
   }
   const old = apks[0];
+  const code = Number(values['version-code']);
+  if (code && Number(old.versionCode) >= code) {
+    fail(
+      `versionCode ${code} is not above the live binary's ` +
+        `${old.versionCode}, and Amazon takes each versionCode once. Run ` +
+        'android-production for the next version first (it bumps the code).',
+    );
+  }
   const {body: before} = await call(
     'GET',
     `/edits/${editId}/apks/${old.id}/targeting`,

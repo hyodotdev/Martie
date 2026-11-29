@@ -341,7 +341,9 @@ workflows:
   # replaces the binary in the open edit (keeping its device targeting), sets
   # the release notes and validates; the edit is committed (sent to review)
   # only with `submit` on. `rehearse` runs the same upload and then deletes
-  # the edit, to try the path without leaving a draft version.
+  # the edit, to try the path without leaving a draft version. Amazon takes
+  # each versionCode once, so a rehearsal needs the next version's code: run
+  # it after android-production bumped it, not with the live one.
   amazon-production:
     name: Fire OS production (Amazon Appstore edit)
     instance_type: mac_mini_m2
@@ -412,7 +414,8 @@ workflows:
         script: |
           set -euo pipefail
           [[ '${{ inputs.upload }}' == [Tt]rue ]] || { echo "Upload is off"; exit 0; }
-          args=(upload --file build/martie-amazon.apk --notes-file build/release-notes.txt)
+          args=(upload --file build/martie-amazon.apk --notes-file build/release-notes.txt
+            --version-code "$VERSION_CODE")
           if [[ '${{ inputs.rehearse }}' == [Tt]rue ]]; then args+=(--discard)
           elif [[ '${{ inputs.submit }}' == [Tt]rue ]]; then args+=(--submit); fi
           node scripts/stores/amazon-appstore.mjs "${args[@]}"

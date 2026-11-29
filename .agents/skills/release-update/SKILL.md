@@ -109,7 +109,11 @@ the code for this version, or they reuse the previous release's code.
   targeted (Fire tablets; Fire TVs stay off), and the log names tablets the
   new binary dropped or newly supports. It then sets each listing's release
   notes in its language and validates. A failed run deletes the edit it
-  created; the `rehearse` input uploads, validates and always deletes it. The edit stays open; the `submit` input commits it, which is
+  created; the `rehearse` input uploads, validates and always deletes it.
+  Amazon takes each versionCode once (`error_apk_version_already_uploaded`),
+  so the script stops before touching the edit when the live binary already
+  has the code: rehearse only after `android-production` bumped it. The edit
+  stays open; the `submit` input commits it, which is
   the review submission. The API returns 412 while a version is in review, so
   ship the next version only after the previous one is live.
   `node scripts/stores/amazon-appstore.mjs plan` (read-only) shows the open or
