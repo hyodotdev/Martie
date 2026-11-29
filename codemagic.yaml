@@ -21,6 +21,8 @@
 # Those also read CODEMAGIC_API_TOKEN, AMAZON_CLIENT_ID, AMAZON_CLIENT_SECRET,
 # HORIZON_APP_ID and HORIZON_APP_SECRET from `martie_production`. None of them
 # submits for review unless started by hand with that input turned on.
+# store-preflight (by hand, before tagging) checks those credentials without
+# building anything.
 #
 # Every workflow runs on mac_mini_m2: the OpenIAP team plan offers no Linux
 # instance, and the Mac image carries the Android SDK as well.
@@ -70,6 +72,17 @@ definitions:
            printenv GOOGLE_SERVICE_INFO_PLIST_BASE64 | base64 --decode > GoogleService-Info.plist'
         test -s google-services.json
         test -s GoogleService-Info.plist
+    # android-production's last step starts the Fire OS, Horizon and Vega
+    # builds through the API; a bad token should fail before anything reaches
+    # Play.
+    - &check_codemagic_api
+      name: Check the Codemagic API access
+      script: |
+        set -euo pipefail
+        test -n "${CODEMAGIC_API_TOKEN:-}" || { echo "CODEMAGIC_API_TOKEN is missing from martie_production"; exit 1; }
+        curl -fsS -o /dev/null -H "x-auth-token: $CODEMAGIC_API_TOKEN" \
+          "https://codemagic.io/api/v3/apps/$CM_PROJECT_ID/workflows"
+        echo "Codemagic API access works"
     # Fire OS and Horizon ship the versionCode android-production uploaded to
     # Play: their EAS profiles read the remote code without bumping it.
     - &check_version_code
@@ -79,7 +92,9 @@ definitions:
         code=$(bunx eas-cli@23.0.0 build:version:get --platform android \
           --profile production --json --non-interactive | node -e \
           'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).versionCode))')
+        # Codemagic renders inputs Python-style (True, maybe 119.0).
         wanted='${{ inputs.version_code }}'
+        wanted=${wanted%.0}
         if [[ "$wanted" != 0 && "$wanted" != "$code" ]]; then
           echo "EAS remote versionCode is $code, not $wanted; rerun with the current code"
           exit 1
@@ -274,15 +289,7 @@ workflows:
       - *install_dependencies
       - *check_release_tag
       - *check_expo_token
-      - name: Check the Codemagic API access
-        script: |
-          set -euo pipefail
-          # The last step starts the Fire OS, Horizon and Vega builds; a bad
-          # token should fail here, before anything reaches Play.
-          test -n "${CODEMAGIC_API_TOKEN:-}" || { echo "CODEMAGIC_API_TOKEN is missing from martie_production"; exit 1; }
-          curl -fsS -o /dev/null -H "x-auth-token: $CODEMAGIC_API_TOKEN" \
-            "https://codemagic.io/api/v3/apps/$CM_PROJECT_ID/workflows"
-          echo "Codemagic API access works"
+      - *check_codemagic_api
       - *firebase_from_eas
       - name: Build the signed app bundle with EAS credentials
         script: |
@@ -333,7 +340,10 @@ workflows:
   # APKs only, so this builds a universal armeabi-v7a + arm64 APK. The script
   # replaces the binary in the open edit (keeping its device targeting), sets
   # the release notes and validates; the edit is committed (sent to review)
-  # only with `submit` on.
+  # only with `submit` on. `rehearse` runs the same upload and then deletes
+  # the edit, to try the path without leaving a draft version. Amazon takes
+  # each versionCode once, so a rehearsal needs the next version's code: run
+  # it after android-production bumped it, not with the live one.
   amazon-production:
     name: Fire OS production (Amazon Appstore edit)
     instance_type: mac_mini_m2
@@ -349,6 +359,10 @@ workflows:
         default: true
       submit:
         description: Commit the edit, sending it to Amazon review
+        type: boolean
+        default: false
+      rehearse:
+        description: Rehearsal (upload and validate, then delete the edit)
         type: boolean
         default: false
     environment:
@@ -400,8 +414,10 @@ workflows:
         script: |
           set -euo pipefail
           [[ '${{ inputs.upload }}' == [Tt]rue ]] || { echo "Upload is off"; exit 0; }
-          args=(upload --file build/martie-amazon.apk --notes-file build/release-notes.txt)
-          [[ '${{ inputs.submit }}' == [Tt]rue ]] && args+=(--submit)
+          args=(upload --file build/martie-amazon.apk --notes-file build/release-notes.txt
+            --version-code "$VERSION_CODE")
+          if [[ '${{ inputs.rehearse }}' == [Tt]rue ]]; then args+=(--discard)
+          elif [[ '${{ inputs.submit }}' == [Tt]rue ]]; then args+=(--submit); fi
           node scripts/stores/amazon-appstore.mjs "${args[@]}"
     artifacts:
       - build/*.apk
@@ -558,6 +574,67 @@ workflows:
     artifacts:
       - apps/vega/build/armv7-release/*.vpkg
       - apps/vega/build/aarch64-release/*.vpkg
+
+  # Run by hand before tagging a store release: a few minutes that prove the
+  # credentials the release workflows read, so a tag does not fail an hour
+  # in. It builds and uploads nothing. `amazon_probe` also creates an Amazon
+  # edit, prints the binaries, device targeting and listings the API sees in
+  # it, and deletes that edit again.
+  store-preflight:
+    name: Store release preflight (credentials)
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    inputs:
+      amazon_probe:
+        description: Create and delete an Amazon edit to read its binaries and targeting
+        type: boolean
+        default: false
+    environment:
+      <<: *production_environment
+      vars:
+        CI: '1'
+        EXPO_NO_DOTENV: '1'
+        STAGE: production
+        BUN_VERSION: '1.3.13'
+    scripts:
+      - *install_bun
+      - *install_dependencies
+      - *check_expo_token
+      - *check_codemagic_api
+      - name: Check the EAS versionCode and the release notes
+        script: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          code=$(bunx eas-cli@23.0.0 build:version:get --platform android \
+            --profile production --json --non-interactive | node -e \
+            'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).versionCode))')
+          echo "package.json $version; EAS remote Android versionCode $code"
+          git fetch --quiet --tags origin
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already tagged: bump package.json before the next store release"
+          fi
+          if [[ -f "release-notes/$version.json" ]]; then
+            bun run test:stores
+          else
+            echo "release-notes/$version.json is missing: every store would get the tag message"
+          fi
+      - name: Check the Amazon access
+        script: |
+          set -euo pipefail
+          node scripts/stores/amazon-appstore.mjs check
+          node scripts/stores/amazon-appstore.mjs plan
+          if [[ '${{ inputs.amazon_probe }}' == [Tt]rue ]]; then
+            node scripts/stores/amazon-appstore.mjs probe
+          fi
+      - name: Check the Horizon variables
+        script: |
+          set -euo pipefail
+          # Meta has no read-only call for an app secret: only an upload
+          # proves it. This checks that both values are present.
+          for name in HORIZON_APP_ID HORIZON_APP_SECRET; do
+            test -n "${!name:-}" || { echo "$name is missing from martie_production"; exit 1; }
+          done
+          echo "HORIZON_APP_ID and HORIZON_APP_SECRET are set"
 
   # Publishes a Codemagic Patch OTA to the Production deployment from a pushed
   # `ota-*` tag on a main commit. The tag message (or the commit subject) is
