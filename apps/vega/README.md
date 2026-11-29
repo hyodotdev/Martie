@@ -50,6 +50,10 @@ in the Developer Console.
 
 - The Vega package id is `dev.hyo.martie`, matching the Fire OS package id so
   the VPKG can be added to the same Amazon Appstore listing.
+- A VPKG runs only on Vega OS Fire TV devices (Fire TV Stick 4K Select and
+  newer sticks). Fire tablets and Fire OS Fire TVs need the Android binary
+  from the main app, and that binary cannot run on Vega OS: the two release
+  tracks of the listing are filled separately.
 - The launch component is `dev.hyo.martie.main`.
 - The WebView loads `https://martie.hyo.dev/app/`, the Expo web build that
   `.github/workflows/pages.yml` publishes. `hyo.dev/martie` only redirects to

@@ -104,8 +104,8 @@ the code for this version, or they reuse the previous release's code.
   API takes no AABs), checked for the upload key and versionCode, then
   `scripts/stores/amazon-appstore.mjs upload`: replaces the binary in the open
   edit (keeping its device targeting, re-applied from the previous binary if
-  Amazon dropped any), sets the tag message as release notes on every listing,
-  and validates. The edit stays open; the `submit` input commits it, which is
+  Amazon dropped any), sets each listing's release notes in its language, and
+  validates. The edit stays open; the `submit` input commits it, which is
   the review submission. The API returns 412 while a version is in review, so
   ship the next version only after the previous one is live.
   `node scripts/stores/amazon-appstore.mjs plan` (read-only) shows the open or
@@ -115,12 +115,24 @@ the code for this version, or they reuse the previous release's code.
   (default; store channel, unreleased: publish it in the Meta dashboard),
   `alpha` (ALPHA test channel) or `live`. A store-channel upload of a
   published app goes live with no Meta review, so `live` needs the same
-  go-ahead as a store submission. Meta has no API to submit for review.
+  go-ahead as a store submission. Meta has no API to submit for review. A
+  versionCode can be uploaded once: after an `alpha` upload, move that build
+  to another channel in the Meta dashboard instead of uploading it again.
 - `vega-production`: Vega SDK (pinned `VEGA_SDK_VERSION`) builds
   `apps/vega/build/armv7-release/vega_armv7.vpkg` with the package.json version
   and the versionCode as build number. The App Submission API does not take
   VPKGs, so add it to the Vega OS release track in the Developer Console.
+  The two Amazon binaries do not cover each other: a VPKG runs only on Vega
+  OS Fire TV sticks, and the Fire OS APK cannot run there (the console marks
+  those devices "incompatible ... due to different device OS"). Amazon's
+  Cloud App Program streams selected Fire TV apps to Vega; Martie is not in
+  it and targets Fire tablets only.
 - `upload: false` builds and checks a binary without uploading (dry runs).
+- `store-preflight` (run by hand before tagging, a few minutes) checks the
+  EAS, Codemagic API and Amazon credentials, the Horizon variables, the
+  remote versionCode and the release-notes file without building anything.
+  Its `amazon_probe` input creates an Amazon edit, prints the binaries, every
+  device's targeting and the listings the API sees, then deletes that edit.
 - `martie_production` needs CODEMAGIC_API_TOKEN, AMAZON_CLIENT_ID,
   AMAZON_CLIENT_SECRET (App Submission API security profile), HORIZON_APP_ID
   and HORIZON_APP_SECRET besides EXPO_TOKEN.

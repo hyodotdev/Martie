@@ -11,9 +11,9 @@
 // `text` prints the notes for one store locale. `asc-changes` prints a change
 // file for the maintenance kit's `asc prepare` that sets What's New on every
 // App Store locale of this version.
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readFileSync, realpathSync} from 'node:fs';
 import {dirname, join} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -95,7 +95,12 @@ function appVersion() {
   return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// Run as a script (not imported): compare real paths, so a symlinked
+// checkout cannot turn the command into a silent no-op.
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === realpathSync(process.argv[1])
+) {
   const {positionals, values} = parseArgs({
     allowPositionals: true,
     options: {'fallback-file': {type: 'string'}},

@@ -4,10 +4,13 @@
 //
 //   node scripts/stores/amazon-appstore.mjs check
 //   node scripts/stores/amazon-appstore.mjs plan
+//   node scripts/stores/amazon-appstore.mjs probe
 //   node scripts/stores/amazon-appstore.mjs upload --file app.apk --notes-file notes.txt [--submit]
 //
 // `check` proves the credentials work. `plan` reads the open (or a new) edit
-// and prints what `upload` would change, writing nothing. `upload` replaces
+// and prints what `upload` would change, writing nothing. `probe` shows what
+// a new edit would hold (binaries, every device's targeting, listings): it
+// creates an edit when none is open and deletes the one it created. `upload` replaces
 // the binary in the edit, which keeps its device targeting, re-applies the
 // previous targeting if Amazon dropped any of it, sets each listing's release
 // notes in its language (release-notes/<version>.json, falling back to
@@ -36,9 +39,9 @@ const {positionals, values} = parseArgs({
 });
 const command = positionals[0];
 
+// Throws so that `finally` blocks still delete an edit `probe` created.
 function fail(message) {
-  console.error(message);
-  process.exit(1);
+  throw new Error(message);
 }
 
 async function token() {
@@ -62,7 +65,7 @@ async function token() {
   return (await response.json()).access_token;
 }
 
-const auth = {Authorization: `Bearer ${await token()}`};
+let auth;
 
 // Returns {body, etag}. An empty 200 (no open edit) gives a null body.
 async function call(method, path, {body, headers = {}, ok = [200]} = {}) {
@@ -107,8 +110,8 @@ const targeted = (targeting) =>
     .filter((device) => device.status === 'TARGETING')
     .map((device) => device.name ?? device.id);
 
-async function describe(editId) {
-  const {body: apks} = await call('GET', `/edits/${editId}/apks`);
+async function describe(editId, {everyDevice = false} = {}) {
+  const apks = (await call('GET', `/edits/${editId}/apks`)).body ?? [];
   for (const apk of apks) {
     const {body: targeting} = await call(
       'GET',
@@ -123,6 +126,15 @@ async function describe(editId) {
       statuses[device.status] = (statuses[device.status] ?? 0) + 1;
     }
     console.log(`Device statuses: ${JSON.stringify(statuses)}`);
+    if (everyDevice) {
+      for (const [group, devices] of Object.entries(targeting)) {
+        for (const device of Array.isArray(devices) ? devices : []) {
+          console.log(
+            `  ${group} ${device.status} ${device.id} ${device.name ?? ''}`,
+          );
+        }
+      }
+    }
     console.log(
       `Binary ${apk.name ?? apk.id}: versionCode ${apk.versionCode}, ` +
         `${devices.length} targeted devices: ${devices.join(', ')}`,
@@ -131,6 +143,31 @@ async function describe(editId) {
   const {body: listings} = await call('GET', `/edits/${editId}/listings`);
   console.log(`Listings: ${Object.keys(listings?.listings ?? {}).join(', ')}`);
   return apks;
+}
+
+async function probe() {
+  const {edit, created} = await openEdit({create: true});
+  console.log(
+    `${created ? 'Created' : 'Open'} edit ${edit.id} (${edit.status})`,
+  );
+  try {
+    const apks = await describe(edit.id, {everyDevice: true});
+    if (apks.length === 0) {
+      console.log(
+        'The edit lists no APK: the live binary may be an app bundle, ' +
+          'which the API does not show',
+      );
+    }
+  } finally {
+    if (created) {
+      const {etag} = await call('GET', `/edits/${edit.id}`);
+      await call('DELETE', `/edits/${edit.id}`, {
+        headers: {'If-Match': etag},
+        ok: [200, 204],
+      });
+      console.log(`Deleted edit ${edit.id}`);
+    }
+  }
 }
 
 // Copies the status of every device the old targeting had onto the new one.
@@ -241,37 +278,48 @@ async function upload() {
   console.log('Committed the edit: it is now in Amazon review');
 }
 
-switch (command) {
-  case 'check': {
-    const {edit} = await openEdit({create: false});
-    console.log(
-      edit
-        ? `Amazon API access works; open edit ${edit.id} (${edit.status})`
-        : 'Amazon API access works; no open edit',
-    );
-    break;
-  }
-  case 'plan': {
-    const {edit} = await openEdit({create: false});
-    const source = edit ?? (await call('GET', '/edits/previous')).body;
-    if (!source?.id) {
-      // Edits made in the Developer Console may not show up here; `upload`
-      // then creates a new edit from the live version.
+async function main() {
+  auth = {Authorization: `Bearer ${await token()}`};
+  switch (command) {
+    case 'check': {
+      const {edit} = await openEdit({create: false});
       console.log(
-        `No open edit and no previous API edit (${JSON.stringify(source)}); ` +
-          'upload will create a new edit',
+        edit
+          ? `Amazon API access works; open edit ${edit.id} (${edit.status})`
+          : 'Amazon API access works; no open edit',
       );
       break;
     }
-    console.log(`${edit ? 'Open' : 'Previous'} edit ${source.id}`);
-    await describe(source.id);
-    break;
+    case 'plan': {
+      const {edit} = await openEdit({create: false});
+      const source = edit ?? (await call('GET', '/edits/previous')).body;
+      if (!source?.id) {
+        // Edits made in the Developer Console may not show up here; `upload`
+        // then creates a new edit from the live version.
+        console.log(
+          `No open edit and no previous API edit (${JSON.stringify(source)}); ` +
+            'upload will create a new edit',
+        );
+        break;
+      }
+      console.log(`${edit ? 'Open' : 'Previous'} edit ${source.id}`);
+      await describe(source.id);
+      break;
+    }
+    case 'probe':
+      await probe();
+      break;
+    case 'upload':
+      await upload();
+      break;
+    default:
+      fail(
+        'Usage: amazon-appstore.mjs check | plan | probe | upload --file x.apk --notes-file f [--submit]',
+      );
   }
-  case 'upload':
-    await upload();
-    break;
-  default:
-    fail(
-      'Usage: amazon-appstore.mjs check | plan | upload --file x.apk --notes-file f [--submit]',
-    );
 }
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});
