@@ -1,8 +1,11 @@
+import Constants from 'expo-constants';
 import {Linking, Platform} from 'react-native';
 
 import {
+  AMAZON_APPSTORE_URL,
   ANDROID_PACKAGE_NAME,
   APP_STORE_URLS,
+  HORIZON_STORE_URL_BASE,
   MARTIE_SHARE_URL,
 } from './constants';
 
@@ -10,6 +13,26 @@ export type StorePlatform = typeof Platform.OS;
 
 export function getMartieStoreUrls(platform: StorePlatform): string[] {
   if (platform === 'android') {
+    // Fire OS and Horizon builds have no Play Store.
+    const extra = Constants.expoConfig?.extra;
+    const store: unknown = extra?.iapStore;
+
+    if (store === 'amazon') {
+      return [
+        `amzn://apps/android?p=${ANDROID_PACKAGE_NAME}`,
+        AMAZON_APPSTORE_URL,
+      ];
+    }
+
+    if (store === 'horizon') {
+      const horizonAppId: unknown = extra?.horizonAppId;
+      return [
+        typeof horizonAppId === 'string' && horizonAppId
+          ? `${HORIZON_STORE_URL_BASE}/${horizonAppId}/`
+          : MARTIE_SHARE_URL,
+      ];
+    }
+
     return [
       `market://details?id=${ANDROID_PACKAGE_NAME}`,
       APP_STORE_URLS.android,
