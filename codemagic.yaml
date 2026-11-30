@@ -19,8 +19,10 @@
 # Horizon Store upload, unreleased by default) and vega-production (Vega OS
 # VPKG artifact) through the Codemagic API with the same tag and versionCode.
 # Those also read CODEMAGIC_API_TOKEN, AMAZON_CLIENT_ID, AMAZON_CLIENT_SECRET,
-# HORIZON_APP_ID and HORIZON_APP_SECRET from `martie_production`. None of them
-# submits for review unless started by hand with that input turned on.
+# HORIZON_APP_ID and HORIZON_APP_SECRET from `martie_production`. From a tag,
+# amazon-production starts with `submit` on and sends the Fire OS edit to
+# Amazon review; Horizon stays unreleased and Vega is uploaded in the console.
+# A manual android-production run submits nothing.
 # store-preflight (by hand, before tagging) checks those credentials without
 # building anything.
 #
@@ -321,11 +323,14 @@ workflows:
           code=$(bunx eas-cli@23.0.0 build:version:get --platform android \
             --profile production --json --non-interactive | node -e \
             'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).versionCode))')
-          if [[ -n "${CM_TAG:-}" ]]; then ref=$(jq -n --arg t "$CM_TAG" '{tag: $t}')
-          else ref=$(jq -n --arg b "$CM_BRANCH" '{branch: $b}'); fi
+          # A tag release also sends the Fire OS edit to Amazon review.
+          if [[ -n "${CM_TAG:-}" ]]; then ref=$(jq -n --arg t "$CM_TAG" '{tag: $t}'); submit=true
+          else ref=$(jq -n --arg b "$CM_BRANCH" '{branch: $b}'); submit=false; fi
           for workflow in amazon-production horizon-production vega-production; do
             jq -n --arg w "$workflow" --argjson c "$code" --argjson ref "$ref" \
-              '$ref + {workflow_id: $w, inputs: {version_code: $c}}' \
+              --argjson s "$submit" \
+              '$ref + {workflow_id: $w, inputs: ({version_code: $c}
+                + if $w == "amazon-production" then {submit: $s} else {} end)}' \
               | curl -fsS -X POST "https://codemagic.io/api/v3/apps/$CM_PROJECT_ID/builds" \
                   -H "x-auth-token: $CODEMAGIC_API_TOKEN" -H 'Content-Type: application/json' \
                   --data-binary @- > /dev/null
@@ -340,8 +345,9 @@ workflows:
   # APKs only, so this builds a universal armeabi-v7a + arm64 APK. The script
   # replaces the binary in the open edit (keeping its device targeting), sets
   # the release notes and validates; the edit is committed (sent to review)
-  # only with `submit` on. `rehearse` runs the same upload and then deletes
-  # the edit, to try the path without leaving a draft version. Amazon takes
+  # only with `submit` on, which a tag release sets and a manual run leaves
+  # off. `rehearse` runs the same upload and then deletes the edit, to try
+  # the path without leaving a draft version. Amazon takes
   # each versionCode once, so a rehearsal needs the next version's code: run
   # it after android-production bumped it, not with the live one.
   amazon-production:
