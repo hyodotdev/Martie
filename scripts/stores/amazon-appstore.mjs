@@ -326,7 +326,10 @@ async function fillEdit(editId, {fallback, notes}) {
     const path = `/edits/${editId}/listings/${language}`;
     const {body: listing, etag} = await call('GET', path);
     await call('PUT', path, {
-      ...json({...listing, recentChanges: notesFor(language, notes, fallback)}),
+      ...json({
+        ...listing,
+        recentChanges: notesFor(language, notes, fallback, 'amazon'),
+      }),
       headers: {'Content-Type': 'application/json', 'If-Match': etag},
     });
     console.log(`Release notes set for ${language}`);

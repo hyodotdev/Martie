@@ -122,7 +122,7 @@ async function apply() {
     }
     release.releaseNotes = languages.map((language) => ({
       language,
-      text: notesFor(language, notes),
+      text: notesFor(language, notes, '', 'googlePlay'),
     }));
     for (const note of release.releaseNotes) {
       console.log(`${note.language}: ${note.text.split('\n')[0]}`);
