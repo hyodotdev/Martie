@@ -116,7 +116,9 @@ the code for this version, or they reuse the previous release's code.
   so the script stops before touching the edit when the live binary already
   has the code: rehearse only after `android-production` bumped it. The edit
   stays open; the `submit` input commits it, which is
-  the review submission. The API returns 412 while a version is in review, so
+  the review submission. From a `v*` tag, `android-production` starts it with
+  `submit` on, so a release sends Fire OS to review once validation passes;
+  manual runs leave it off. The API returns 412 while a version is in review, so
   ship the next version only after the previous one is live.
   `node scripts/stores/amazon-appstore.mjs plan` (read-only) shows the open or
   previous edit's binaries, targeted devices and listings.
