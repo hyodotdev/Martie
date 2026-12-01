@@ -55,7 +55,10 @@ const OTHER_BLOCKING = [
 ];
 
 // Decides what a submission needs from what App Store Connect reports.
-// Returns {problems, actions}; with problems the run must stop.
+// `inDraft` says a reusable draft submission already holds this version (a
+// run that stopped before its final submit), which App Store Connect reports
+// as READY_FOR_REVIEW. Returns {problems, actions}; with problems the run
+// must stop.
 export function planSubmission({
   version,
   buildNumber,
@@ -64,6 +67,7 @@ export function planSubmission({
   localizations,
   notes,
   releaseType,
+  inDraft = false,
 }) {
   const problems = [];
   const actions = [];
@@ -82,7 +86,11 @@ export function planSubmission({
     problems.push(`version ${version} is already ${state}`);
   } else if (target && SHIPPED.includes(state)) {
     problems.push(`version ${version} is already ${state}`);
-  } else if (target && !EDITABLE.includes(state)) {
+  } else if (
+    target &&
+    !EDITABLE.includes(state) &&
+    !(inDraft && state === 'READY_FOR_REVIEW')
+  ) {
     problems.push(
       `version ${version} is ${state}, which this script does not handle`,
     );
@@ -284,6 +292,7 @@ export async function run({
   log,
 }) {
   const state = await read(api, version, buildNumber);
+  const chosen = chooseSubmission(await openSubmissions(api), state.target?.id);
   const {problems, actions} = planSubmission({
     version,
     buildNumber,
@@ -292,8 +301,8 @@ export async function run({
     versions: state.versions,
     builds: state.builds,
     localizations: state.localizations,
+    inDraft: Boolean(chosen.reuse?.hasVersion),
   });
-  const chosen = chooseSubmission(await openSubmissions(api), state.target?.id);
   problems.push(...chosen.problems);
   if (problems.length > 0) {
     for (const problem of problems) log(`refused: ${problem}`);

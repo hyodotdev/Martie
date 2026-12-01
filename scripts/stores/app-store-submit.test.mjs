@@ -268,6 +268,39 @@ test('reuses a draft or rejected submission that holds only this version', async
   assert.ok(draft.calls.includes('POST /v1/reviewSubmissionItems'));
 });
 
+test('a rerun finishes a draft that already holds this version', async () => {
+  const added = version('2.10.0', 'READY_FOR_REVIEW');
+  const rerun = fakeApi({
+    versions: [version('2.9.0', 'READY_FOR_SALE'), added],
+    builds: [build()],
+    submissions: [submission('rs-draft', 'READY_FOR_REVIEW')],
+    items: {'rs-draft': ['v-2.10.0']},
+  });
+  const result = await run({
+    ...args,
+    api: rerun.api,
+    submit: true,
+    log: () => {},
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(writes(rerun.calls), [
+    'PATCH /v1/appStoreVersions/v-2.10.0/relationships/build',
+    'PATCH /v1/reviewSubmissions/rs-draft',
+  ]);
+
+  // Without a draft holding it, READY_FOR_REVIEW is still refused.
+  const lines = [];
+  const alone = fakeApi({versions: [added], builds: [build()]});
+  const refused = await run({
+    ...args,
+    api: alone.api,
+    submit: true,
+    log: (l) => lines.push(l),
+  });
+  assert.equal(refused.ok, false);
+  assert.match(lines.join('\n'), /READY_FOR_REVIEW, which this script/);
+});
+
 test('refuses busy submissions and drafts holding other items', async () => {
   for (const [submissions, items, pattern] of [
     [
