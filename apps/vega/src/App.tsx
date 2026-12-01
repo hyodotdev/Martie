@@ -47,6 +47,9 @@ export const App = () => {
         key={loadKey}
         hasTVPreferredFocus={true}
         javaScriptEnabled={true}
+        // Off by default on Vega; without it localStorage is null and the
+        // web app throws before its first render (a blank screen).
+        domStorageEnabled={true}
         onError={(event: {nativeEvent?: {description?: string}}) => {
           setLoadError(event.nativeEvent?.description ?? 'Unknown load error');
         }}
