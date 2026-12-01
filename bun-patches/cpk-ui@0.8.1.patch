@@ -1,0 +1,16 @@
+diff --git a/components/uis/Typography/Typography.js b/components/uis/Typography/Typography.js
+index 9e808e48a81c56d2b900e79cb22d2587f7bc34fd..ea1786c594b86c561fc60ee862651e8a65a5cbe5 100644
+--- a/components/uis/Typography/Typography.js
++++ b/components/uis/Typography/Typography.js
+@@ -262,6 +262,11 @@ export const setFontFamily = (fontFamilies) => {
+         // @ts-ignore
+         Component.render = function (...args) {
+             const origin = oldRender.call(this, ...args);
++            // react-native-web renders nested Text and TextInput straight to a
++            // DOM element whose style is already resolved; an array throws.
++            if (Platform.OS === 'web' && typeof origin?.type === 'string') {
++                return origin;
++            }
+             // Flatten styles using React Native's StyleSheet.flatten
+             const flatStyle = StyleSheet.flatten(origin.props.style) ?? {};
+             const fontWeight = flatStyle?.fontWeight;
