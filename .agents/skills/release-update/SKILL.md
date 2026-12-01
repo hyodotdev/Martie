@@ -149,14 +149,32 @@ ALPHA, submitted, in review, live.
 
 ## Submit To Stores
 
-1. Prefer the established non-interactive scripts:
-   - `bun eas:prod:submit:android`
-   - `bun eas:prod:submit:ios`
-   - `bun eas:prod:submit`
+1. Store uploads come from the Codemagic tag workflows `android-production`
+   and `ios-production`, which submit with the `codemagic` EAS profile: a Play
+   internal draft and a TestFlight build. Do not use the local
+   `bun eas:prod:submit*` scripts for a release: their `production` profile
+   sends Android straight to the production track at 100%, without the
+   localized notes and without the checks below.
 2. Confirm the selected EAS build IDs rather than assuming `--latest` points to
    the intended commit.
-3. Android production submissions target the `production` track from `eas.json`.
-   Report whether the upload is draft, in review, staged, or publicly available.
+3. Move the Android internal draft to production with the maintenance kit's
+   Play service account in `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`. First confirm on
+   the public listing that the previous release is live (`docs/STORES.md`):
+   the API reports a release still in review as completed, and promoting
+   replaces it.
+
+   ```bash
+   node scripts/stores/google-play-release.mjs --version <v> \
+     --version-code <code> --rollout <fraction>
+   ```
+
+   Without `--promote` it prints the release and its notes
+   (`release-notes/<v>.json`) and changes nothing. `--rollout` is a fraction
+   with no default: `1` is 100%, `0.1` is 10%. Choose it with the user, check
+   the printed percentage, then rerun with `--promote`, which sends it to
+   Google's review. Report whether the release is draft, in review, staged, or
+   publicly available.
+
 4. `ios-production` only uploads to TestFlight. Submit for App Review with
    `scripts/stores/app-store-submit.mjs --version <v> --build <n>`, run with
    the maintenance kit's team key in `ASC_KEY_ID`, `ASC_ISSUER_ID` and
