@@ -157,10 +157,16 @@ ALPHA, submitted, in review, live.
    the intended commit.
 3. Android production submissions target the `production` track from `eas.json`.
    Report whether the upload is draft, in review, staged, or publicly available.
-4. iOS EAS Submit uploads to App Store Connect/TestFlight. Separately attach the
-   selected build to version metadata, add release notes, complete compliance,
-   and submit for App Review using an available authenticated API or the store
-   UI. Do not claim App Review submission from an EAS upload alone.
+4. `ios-production` only uploads to TestFlight. Submit for App Review with
+   `scripts/stores/app-store-submit.mjs --version <v> --build <n>`, run with
+   the maintenance kit's team key in `ASC_KEY_ID`, `ASC_ISSUER_ID` and
+   `ASC_KEY_PATH`. Without `--submit` it prints the plan (create or reuse the
+   version, attach the build, What's New per locale from
+   `release-notes/<v>.json`, submit) and writes nothing; it refuses while any
+   version is with Apple or the build is not processed. Show the plan, then
+   rerun with `--submit` once the user approved the submission. `--release-type
+MANUAL` holds the approved version for a manual release; `--phased` rolls
+   it out over 7 days. Do not claim App Review submission from an upload alone.
 5. Add release notes before requesting review. Never overwrite unrelated
    localized metadata. Amazon and Horizon get them on upload. For the others,
    with the maintenance kit's credentials:
@@ -169,10 +175,10 @@ node scripts/stores/google-play-notes.mjs apply --version-code <code>`
      (add `--dry-run` first). It sets each listing language's notes on the
      draft release that holds the code and refuses a release users can
      already see unless `--allow-live`.
-   - App Store: `node scripts/stores/release-notes.mjs asc-changes` writes a
-     change file (What's New for en-US, ko, ja) for the kit's `asc prepare`;
-     show the plan, then `asc apply --approve <hash>` once the App Store
-     version exists.
+   - App Store: `app-store-submit.mjs` sets What's New (step 4). To change
+     it on a version without submitting, `node scripts/stores/release-notes.mjs
+asc-changes` writes a change file for the kit's `asc prepare` and `asc
+apply --approve <hash>`.
 6. If credentials, agreements, compliance answers, 2FA, or a manual product
    choice blocks submission, stop at the exact boundary and preserve completed
    uploads.
