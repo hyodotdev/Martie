@@ -24,15 +24,15 @@ jest.mock('../../../src/STRINGS', () => ({
 }));
 
 // Mock components to return actual React elements
-jest.mock('../../../src/features/adReward/LevelPlayReward', () => {
+jest.mock('../../../src/features/adReward/AdReward', () => {
   return {
     __esModule: true,
-    default: function LevelPlayReward() {
+    default: function AdReward() {
       const React = jest.requireActual('react');
       return React.createElement(
         'View',
-        {testID: 'levelplay-reward'},
-        React.createElement('Text', null, 'LevelPlay Reward'),
+        {testID: 'ad-reward'},
+        React.createElement('Text', null, 'Ad Reward'),
       );
     },
   };
@@ -69,21 +69,21 @@ describe('AdRewarded', () => {
     expect(getByTestId('loading-indicator')).toBeTruthy();
   });
 
-  it('renders LevelPlay for regular logged-in users', async () => {
+  it('renders the rewarded ad for regular logged-in users', async () => {
     mockUserEmail = 'test@example.com';
     const {getByTestId} = await render(<AdRewarded />);
-    expect(getByTestId('levelplay-reward')).toBeTruthy();
+    expect(getByTestId('ad-reward')).toBeTruthy();
   });
 
-  it('renders LevelPlay for reviewer emails', async () => {
+  it('renders the rewarded ad for reviewer emails', async () => {
     mockUserEmail = 'reviewer@example.com';
     const {getByTestId} = await render(<AdRewarded />);
-    expect(getByTestId('levelplay-reward')).toBeTruthy();
+    expect(getByTestId('ad-reward')).toBeTruthy();
   });
 
-  it('renders LevelPlay for non-logged users', async () => {
+  it('renders the rewarded ad for non-logged users', async () => {
     mockUserEmail = null;
     const {getByTestId} = await render(<AdRewarded />);
-    expect(getByTestId('levelplay-reward')).toBeTruthy();
+    expect(getByTestId('ad-reward')).toBeTruthy();
   });
 });

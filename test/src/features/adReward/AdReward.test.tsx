@@ -4,7 +4,7 @@ import {
   LevelPlayRewardedAd,
   type LevelPlayRewardedAdListener,
 } from 'unity-levelplay-mediation';
-import LevelPlayReward from '../../../../src/features/adReward/LevelPlayReward';
+import AdReward from '../../../../src/features/adReward/AdReward';
 import {useAdConsentStore} from '../../../../src/stores/adConsentStore';
 import {initializeMobileAds} from '../../../../src/utils/mobileAdsConfig';
 
@@ -54,7 +54,7 @@ const adError = {errorCode: 509, errorMessage: 'no fill', adUnitId: 'reward'};
 const reward = {name: 'bulb', amount: 2};
 const startAd = async () => {
   useAdConsentStore.setState({canRequestAds: true});
-  const result = await render(<LevelPlayReward />);
+  const result = await render(<AdReward />);
   await waitFor(() => expect(LevelPlayRewardedAd).toHaveBeenCalledTimes(1));
   const ad = jest.mocked(LevelPlayRewardedAd).mock.results[0].value;
   const listener = jest.mocked(ad.setListener).mock.calls[0][0];
@@ -73,7 +73,7 @@ describe('LevelPlay rewarded lifecycle', () => {
   afterEach(() => jest.useRealTimers());
 
   it('waits for consent before initializing or loading an ad', async () => {
-    await render(<LevelPlayReward />);
+    await render(<AdReward />);
     expect(initializeMobileAds).not.toHaveBeenCalled();
     expect(LevelPlayRewardedAd).not.toHaveBeenCalled();
     expect(mockClaimRecharge).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('LevelPlay rewarded lifecycle', () => {
 
   it('preserves fallback recharge when consent prevents an ad', async () => {
     useAdConsentStore.setState({canRequestAds: false});
-    await render(<LevelPlayReward />);
+    await render(<AdReward />);
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
     expect(LevelPlayRewardedAd).not.toHaveBeenCalled();
     expect(mockClaimRecharge).toHaveBeenCalledWith('consent_unavailable');

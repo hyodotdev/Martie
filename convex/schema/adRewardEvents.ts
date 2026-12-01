@@ -1,8 +1,8 @@
 import {defineTable} from 'convex/server';
 import {v} from 'convex/values';
 
-// LevelPlay server-to-server reward callbacks, one row per delivered event so
-// retries never grant twice.
+// Rewarded-ad server callbacks (LevelPlay, and AdMob as `admob:<id>`), one
+// row per delivered event so retries never grant twice.
 export const adRewardEventsTable = defineTable({
   eventId: v.string(),
   userId: v.id('users'),

@@ -14,6 +14,7 @@ import {useMMKVNumber} from 'react-native-mmkv';
 import {useQuery, useMutation} from 'convex/react';
 import {api} from '../../convex/_generated/api';
 import {Storage} from '../utils/storage';
+import {adProvider} from '../utils/ads/adProvider';
 import {
   INITIAL_BULB_COUNT,
   MAX_BULB_COUNT,
@@ -179,7 +180,12 @@ export function useBulbManager(): UseBulbManagerReturn {
   const claimRecharge = useCallback(
     async (reason: RechargeReason): Promise<BulbGrant> => {
       if (isLoggedIn) {
-        const {granted, pending} = await claimServerRecharge({reason});
+        // Only AdMob builds name their SDK, so LevelPlay clients keep
+        // working against a server deployed before the argument existed.
+        const {granted, pending} = await claimServerRecharge({
+          reason,
+          ...(adProvider === 'admob' ? {adProvider} : {}),
+        });
         return {granted, pending};
       }
       return {granted: addLocalBulbs(REWARDED_BULB_COUNT), pending: false};

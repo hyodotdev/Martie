@@ -3,59 +3,23 @@ import {
   AdsConsentPrivacyOptionsRequirementStatus,
   type AdsConsentInfo,
 } from 'react-native-google-mobile-ads';
-import {
-  LevelPlay,
-  LevelPlayInitRequest,
-  LevelPlayPrivacySettings,
-} from 'unity-levelplay-mediation';
 
 import {logError} from './error';
-import {levelPlayConfig} from './levelPlayConfig';
+import {getAdSdk} from './ads/adSdk';
 
 let initializationPromise: Promise<void> | null = null;
 
+// Starts the ad SDK this build ships (ads.config.js). A build without one
+// resolves at once and shows no ads.
 export function initializeMobileAds(): Promise<void> {
   if (initializationPromise) return initializationPromise;
 
-  initializationPromise = (async () => {
-    // Preserve the existing child-directed treatment for users of unknown age.
-    await LevelPlayPrivacySettings.setCOPPA(true);
-    await LevelPlay.setMetaData('UnityAds_coppa', ['true']);
-    await LevelPlay.setMetaData('is_deviceid_optout', ['true']);
-    await LevelPlay.setMetaData('Google_Family_Self_Certified_SDKS', ['true']);
-    if (__DEV__) {
-      await LevelPlay.setAdaptersDebug(true);
-      await LevelPlay.setMetaData('is_test_suite', ['enable']);
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error('LevelPlay initialization timed out')),
-        30000,
-      );
-      void LevelPlay.init(
-        LevelPlayInitRequest.builder(levelPlayConfig.appKey).build(),
-        {
-          onInitSuccess: () => {
-            clearTimeout(timer);
-            resolve();
-          },
-          onInitFailed: (error) => {
-            clearTimeout(timer);
-            reject(
-              new Error(`LevelPlay ${error.errorCode}: ${error.errorMessage}`),
-            );
-          },
-        },
-      ).catch((error: unknown) => {
-        clearTimeout(timer);
-        reject(error);
-      });
+  initializationPromise = Promise.resolve()
+    .then(() => getAdSdk()?.initialize())
+    .catch((error: unknown) => {
+      initializationPromise = null;
+      throw error;
     });
-  })().catch((error) => {
-    initializationPromise = null;
-    throw error;
-  });
 
   return initializationPromise;
 }
@@ -63,7 +27,7 @@ export function initializeMobileAds(): Promise<void> {
 export async function launchAdTestSuite(): Promise<void> {
   if (__DEV__) {
     await initializeMobileAds();
-    await LevelPlay.launchTestSuite();
+    await getAdSdk()?.openTestTool();
   }
 }
 

@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 
 import {version} from './package.json';
+import {admob, providerFor} from './ads.config';
 
 // Prefer canonical stage filenames; retain existing local short aliases.
 const getStageEnvPath = (stage: string): string => {
@@ -261,8 +262,8 @@ export default ({config}: ConfigContext): ExpoConfig => ({
     [
       'react-native-google-mobile-ads',
       {
-        androidAppId: 'ca-app-pub-8862850348605557~7400062619',
-        iosAppId: 'ca-app-pub-8862850348605557~2002032756',
+        androidAppId: admob.android.appId,
+        iosAppId: admob.ios.appId,
         delayAppMeasurementInit: true,
         skAdNetworkItems: [
           'cstr6suwn9.skadnetwork',
@@ -334,6 +335,8 @@ export default ({config}: ConfigContext): ExpoConfig => ({
         ? 'amazon'
         : 'google',
     horizonAppId: isHorizonOsBuild ? metaHorizonAppId : undefined,
+    // The ad SDK this build ships (ads.config.js).
+    adProviders: {android: providerFor('android'), ios: providerFor('ios')},
     ROOT_URL: process.env.ROOT_URL,
     expoProjectId: process.env.expoProjectId,
     eas: {projectId: '89e8816c-1b59-4336-b3ea-110469262de7'},
