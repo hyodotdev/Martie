@@ -15,6 +15,9 @@ Default to a code-review stance: findings first, ordered by severity, with file/
 4. Apply Martie rules from `CLAUDE.md` and `AGENTS.md`, especially pagination and TypeScript constraints.
 5. If replying to PR comments, follow the formatting rules in `references/workflow.md`.
 6. Do not request changes for style-only preferences unless they create concrete risk.
+7. The repository is public: flag build ids, console links, account and app
+   ids, emails or tokens in the diff, the PR body or comments, and keep them
+   out of your own replies.
 
 ## Review Comment Handling
 

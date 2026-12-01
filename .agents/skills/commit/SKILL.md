@@ -18,7 +18,11 @@ Use `references/workflow.md` as the detailed branch, commit, push, and PR checkl
    - `bun test`
 5. Stage only the intended files unless the user explicitly asks for all changes.
 6. Do not add agent attribution or generated-by footers.
-7. Push or create a PR only when the user asks for it.
+7. The repository is public: keep build ids, console links, account and app
+   ids, emails, tokens and reviewer correspondence out of commit messages, PR
+   titles and bodies. Describe CI and store results in words, and keep the
+   identifiers in the private maintenance kit.
+8. Push or create a PR only when the user asks for it.
 
 ## Reference
 

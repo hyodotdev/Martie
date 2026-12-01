@@ -14,8 +14,9 @@ One JSON file per store version, named after `package.json`'s version
 - `en` is required; the other codes are those in `assets/langs`
   (`ko`, `ja`, `de`, `es`, `fr`, `th`, `tw`, `vi`). Each text is at most 500
   characters (Google Play's limit).
-- A store locale with no text gets `en`. Without a file, the stores get the
-  release tag message.
+- A store locale with no text gets `en`. The Release workflow refuses a store
+  tag without this file; only a GitHub Release published by hand falls back
+  to the release tag message.
 - Optional `stores` (`appStore`, `googlePlay`, `amazon`, `horizon`) holds
   store-specific notes in the same shape, `en` required. A store with its own
   section uses only that section. Use it for a fix only some stores ship, and

@@ -8,6 +8,11 @@ description: Build, verify, submit, and publish Martie releases through EAS Buil
 Ship Martie only after review, CI, and the requested E2E gates are complete.
 Report upload, review, approval, and public release as separate states.
 
+This skill holds the steps. Store rules (what each store accepts, refuses and
+reviews for) live in [`docs/STORES.md`](../../../docs/STORES.md); read it before
+a store release. Do not add store facts here: put them in `docs/STORES.md`.
+Each release's outcomes live in `docs/releases/<version>.md`.
+
 ## Establish Release Inputs
 
 1. Read `AGENTS.md`, `package.json` scripts, `eas.json`, Expo config, current
@@ -18,11 +23,16 @@ Report upload, review, approval, and public release as separate states.
    commit them as `release-notes/<version>.json` before tagging (format in
    `release-notes/README.md`): `en` plus every store listing language (today
    ko and ja; the other `assets/langs` codes are welcome), at most 500
-   characters each. Put a fix only some stores ship under `stores` (for example
-   `stores.appStore`): App Store metadata may not name other platforms.
-   `bun run test:stores` validates the file. Without it,
-   every store falls back to the tag message in one language.
-4. Preserve unrelated changes and existing credentials. Never print secrets.
+   characters each. Put a fix only some stores ship under `stores` (see
+   `docs/STORES.md`).
+   `bun run test:stores` validates the file. The Release workflow refuses a
+   store tag without it.
+4. In the same version bump PR, copy `docs/releases/_template.md` to
+   `docs/releases/<version>.md` with the changes and `pending` stores. The
+   Release workflow refuses a store tag while either file is missing. A
+   GitHub Release published by hand skips that check and the record link, so
+   check both files yourself before publishing one.
+5. Preserve unrelated changes and existing credentials. Never print secrets.
 
 ## Choose Native Build Or OTA
 
@@ -95,56 +105,32 @@ Record the Patch release labels, deployment, binary version and messages
 ## Fire OS, Horizon And Vega
 
 All three ship the EAS remote Android versionCode that `android-production`
-bumped for Play, so one release uses one code everywhere (2.8.0 was 118). Their
-EAS profiles (`amazon-codemagic`, `horizon-codemagic`) read that code without
-bumping it. Each workflow takes a `version_code` input: the chain passes the
-exact code; a manual run with `0` uses the current remote code and any other
-value must match it. Run them by hand only after `android-production` bumped
-the code for this version, or they reuse the previous release's code.
+bumped for Play (Vega as its build number); their EAS profiles
+(`amazon-codemagic`, `horizon-codemagic`) read it without bumping. Each
+workflow takes a `version_code` input: the chain passes the exact code; a
+manual run with `0` uses the current remote code and any other value must
+match it. Run them by hand only after `android-production` bumped the code
+for this version. Why each step exists is in `docs/STORES.md`.
 
-- `amazon-production`: universal armeabi-v7a + arm64 APK (the App Submission
-  API takes no AABs), checked for the upload key and versionCode, then
-  `scripts/stores/amazon-appstore.mjs upload`: replaces the binary in the open
-  edit, or deletes it and uploads the APK if Amazon refuses the replace (the
-  live binary may be an app bundle from the console). It carries the previous
-  binary's device targeting over: only devices that were targeted stay
-  targeted (Fire tablets; Fire TVs stay off), and the log names tablets the
-  new binary dropped or newly supports. It then sets each listing's release
-  notes in its language and validates. A failed run deletes the edit it
-  created; the `rehearse` input uploads, validates and always deletes it.
-  Amazon takes each versionCode once (`error_apk_version_already_uploaded`),
-  so the script stops before touching the edit when the live binary already
-  has the code: rehearse only after `android-production` bumped it. The edit
-  stays open; the `submit` input commits it, which is
-  the review submission. From a `v*` tag, `android-production` starts it with
-  `submit` on, so a release sends Fire OS to review once validation passes;
-  manual runs leave it off. The API returns 412 while a version is in review, so
-  ship the next version only after the previous one is live.
-  `node scripts/stores/amazon-appstore.mjs plan` (read-only) shows the open or
-  previous edit's binaries, targeted devices and listings.
-- `horizon-production`: arm64 APK with targetSdk 34 and no READ_PHONE_STATE,
-  uploaded by `ovr-platform-util upload-quest-build`. `release` input: `draft`
-  (default; store channel, unreleased: publish it in the Meta dashboard),
-  `alpha` (ALPHA test channel) or `live`. A store-channel upload of a
-  published app goes live with no Meta review, so `live` needs the same
-  go-ahead as a store submission. Meta has no API to submit for review. A
-  versionCode can be uploaded once: after an `alpha` upload, move that build
-  to another channel in the Meta dashboard instead of uploading it again.
-- `vega-production`: Vega SDK (pinned `VEGA_SDK_VERSION`) builds
-  `apps/vega/build/armv7-release/vega_armv7.vpkg` with the package.json version
-  and the versionCode as build number. The App Submission API does not take
-  VPKGs, so add it to the Vega OS release track in the Developer Console.
-  The two Amazon binaries do not cover each other: a VPKG runs only on Vega
-  OS Fire TV sticks, and the Fire OS APK cannot run there (the console marks
-  those devices "incompatible ... due to different device OS"). Amazon's
-  Cloud App Program streams selected Fire TV apps to Vega; Martie is not in
-  it and targets Fire tablets only.
+- `amazon-production`: builds the universal APK, checks the upload key and
+  versionCode, then `scripts/stores/amazon-appstore.mjs upload` puts it in the
+  edit with the previous binary's device targeting, sets each listing's notes
+  and validates. From a `v*` tag, `android-production` starts it with `submit`
+  on, so Fire OS goes to review once validation passes; manual runs leave it
+  off. `rehearse` uploads, validates and deletes the edit; it consumes the
+  code. `node scripts/stores/amazon-appstore.mjs plan` is read-only.
+- `horizon-production`: builds and checks the arm64 APK and uploads it with
+  `ovr-platform-util`. `release`: `draft` (default; publish it in the Meta
+  dashboard), `alpha` (ALPHA test channel) or `live`, which needs the same
+  go-ahead as a store submission.
+- `vega-production`: builds `apps/vega/build/armv7-release/vega_armv7.vpkg`
+  with the package.json version and the code as build number. Add it to the
+  Vega OS release track in the Developer Console.
 - `upload: false` builds and checks a binary without uploading (dry runs).
-- `store-preflight` (run by hand before tagging, a few minutes) checks the
-  EAS, Codemagic API and Amazon credentials, the Horizon variables, the
-  remote versionCode and the release-notes file without building anything.
-  Its `amazon_probe` input creates an Amazon edit, prints the binaries, every
-  device's targeting and the listings the API sees, then deletes that edit.
+- `store-preflight` (by hand before tagging, a few minutes) checks the EAS,
+  Codemagic API and Amazon credentials, the Horizon variables, the remote
+  versionCode and the release-notes file without building. Its `amazon_probe`
+  input creates an Amazon edit, prints what the API sees and deletes it.
 - `martie_production` needs CODEMAGIC_API_TOKEN, AMAZON_CLIENT_ID,
   AMAZON_CLIENT_SECRET (App Submission API security profile), HORIZON_APP_ID
   and HORIZON_APP_SECRET besides EXPO_TOKEN.
@@ -190,6 +176,17 @@ node scripts/stores/google-play-notes.mjs apply --version-code <code>`
 6. If credentials, agreements, compliance answers, 2FA, or a manual product
    choice blocks submission, stop at the exact boundary and preserve completed
    uploads.
+
+## Record The Release
+
+Update `docs/releases/<version>.md` in one `docs(release)` PR once every store
+has settled (live, rejected, blocked or withdrawn): versions, codes, submit
+dates, each review outcome in our own words and the PR or decision that
+resolved it, and every EAS versionCode change with its reason. Keep account
+and app ids, build ids, console links, emails and reviewer correspondence
+out; those go to the maintenance kit's private records. Move any new durable
+store rule into `docs/STORES.md`. `bun run test:stores` rejects leaked
+identifiers. The Release workflow links the record from the GitHub Release.
 
 ## Completion Report
 

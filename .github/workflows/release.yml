@@ -74,6 +74,13 @@ jobs:
               echo "::error::$tag already exists; bump the version in package.json first."
               exit 1
             fi
+            # The version bump PR adds both (see docs/releases/_template.md).
+            for file in "release-notes/$version.json" "docs/releases/$version.md"; do
+              if [ ! -f "$file" ]; then
+                echo "::error::$file is missing; add it with the version bump before a store release."
+                exit 1
+              fi
+            done
           else
             # The first OTA of a version has no tag to match; grep exits 1
             # there, which pipefail would turn into a failed release.
@@ -83,7 +90,9 @@ jobs:
           git tag -a "$tag" -m "$MESSAGE"
           git push origin "$tag"
           if [ "$KIND" = store ]; then
-            gh release create "$tag" --verify-tag --title "$tag" --notes "$MESSAGE"
+            record="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$tag/docs/releases/$version.md"
+            gh release create "$tag" --verify-tag --title "$tag" \
+              --notes "$(printf '%s\n\nRelease record: %s\n' "$MESSAGE" "$record")"
           fi
           {
             echo "### Tagged \`$tag\` on \`${GITHUB_SHA::7}\`"
