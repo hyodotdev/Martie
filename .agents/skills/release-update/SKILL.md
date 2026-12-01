@@ -155,8 +155,22 @@ ALPHA, submitted, in review, live.
    - `bun eas:prod:submit`
 2. Confirm the selected EAS build IDs rather than assuming `--latest` points to
    the intended commit.
-3. Android production submissions target the `production` track from `eas.json`.
-   Report whether the upload is draft, in review, staged, or publicly available.
+3. `android-production` leaves the build as an internal draft. Move it to
+   production with the maintenance kit's Play service account in
+   `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`:
+
+   ```bash
+   node scripts/stores/google-play-release.mjs --version <v> \
+     --version-code <code> --rollout <fraction>
+   ```
+
+   Without `--promote` it prints the release and its notes
+   (`release-notes/<v>.json`) and changes nothing. `--rollout` has no default:
+   choose 1 or a staged fraction with the user, then rerun with `--promote`,
+   which sends it to Google's review. First confirm on the public listing that
+   the previous release is live (`docs/STORES.md`). Report whether the release
+   is draft, in review, staged, or publicly available.
+
 4. `ios-production` only uploads to TestFlight. Submit for App Review with
    `scripts/stores/app-store-submit.mjs --version <v> --build <n>`, run with
    the maintenance kit's team key in `ASC_KEY_ID`, `ASC_ISSUER_ID` and
