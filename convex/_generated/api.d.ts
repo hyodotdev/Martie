@@ -98,6 +98,7 @@ import type * as types from "../types.js";
 import type * as user_mutations from "../user/mutations.js";
 import type * as user_queries from "../user/queries.js";
 import type * as userCategory_mutation from "../userCategory/mutation.js";
+import type * as utils_admob from "../utils/admob.js";
 import type * as utils_auth from "../utils/auth.js";
 import type * as utils_emailList from "../utils/emailList.js";
 import type * as utils_fixedOtp from "../utils/fixedOtp.js";
@@ -204,6 +205,7 @@ declare const fullApi: ApiFromModules<{
   "user/mutations": typeof user_mutations;
   "user/queries": typeof user_queries;
   "userCategory/mutation": typeof userCategory_mutation;
+  "utils/admob": typeof utils_admob;
   "utils/auth": typeof utils_auth;
   "utils/emailList": typeof utils_emailList;
   "utils/fixedOtp": typeof utils_fixedOtp;
