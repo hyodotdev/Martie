@@ -15,7 +15,7 @@ import {
 } from '../../utils/audioPlayer';
 import {useBulbManager} from '../../hooks/useBulbManager';
 
-export default function LevelPlayReward(): JSX.Element {
+export default function AdReward(): JSX.Element {
   const router = useRouter();
   const [, setIsRewarded] = useMMKVBoolean(Storage.IsRewarded);
   const audioRechargeBulbPlayer = useAudioPlayer(AUDIO_RECHARGE_BULB);
@@ -47,7 +47,7 @@ export default function LevelPlayReward(): JSX.Element {
           router.replace('/(tabs)');
         }
       } catch (error) {
-        logError(error, 'LevelPlayRewardWeb');
+        logError(error, 'AdRewardWeb');
       }
     };
 

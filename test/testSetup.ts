@@ -16,6 +16,10 @@ customGlobal.fetchMock = customGlobal.fetch;
 global.__reanimatedWorkletInit = jest.fn();
 
 jest.mock('unity-levelplay-mediation');
+// Tests run as a binary that links LevelPlay's native module.
+jest.mock('../src/utils/ads/levelPlayModule', () => ({
+  hasLevelPlayModule: () => true,
+}));
 
 jest.mock('expo-router');
 jest.mock('@expo/react-native-action-sheet');

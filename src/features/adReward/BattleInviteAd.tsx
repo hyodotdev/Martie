@@ -1,19 +1,15 @@
 import {useEffect, useEffectEvent} from 'react';
-import {LevelPlay, LevelPlayRewardedAd} from 'unity-levelplay-mediation';
 
 import {logEvent} from '../../utils/analytics';
 import {t} from '../../STRINGS';
 import {logError} from '../../utils/error';
 import CustomLoadingIndicator from '../../uis/CustomLoadingIndicator';
-import {levelPlayConfig} from '../../utils/levelPlayConfig';
-import {
-  BATTLE_AD_PURPOSE,
-  REWARD_PURPOSE_PARAM,
-} from '../../../convex/utils/levelPlay';
 import {initializeMobileAds} from '../../utils/mobileAdsConfig';
+import {adProvider} from '../../utils/ads/adProvider';
+import {getAdSdk} from '../../utils/ads/adSdk';
+import type {RewardedAd} from '../../utils/ads/types';
 import {useAdConsentStore} from '../../stores/adConsentStore';
 
-const REWARDED_SERVER_PARAMS = 'LevelPlay_Rewarded_Server_Params';
 const LOAD_TIMEOUT_MS = 20000;
 
 type Props = {
@@ -32,7 +28,7 @@ export default function BattleInviteAd({onDone}: Props): JSX.Element {
   useEffect(() => {
     if (canRequestAds === null) return;
     let finished = false;
-    let ad: LevelPlayRewardedAd | null = null;
+    let ad: RewardedAd | null = null;
     let loadTimer: ReturnType<typeof setTimeout> | undefined;
 
     const finish = () => {
@@ -46,13 +42,14 @@ export default function BattleInviteAd({onDone}: Props): JSX.Element {
     const fallback = (error: unknown) => {
       if (finished) return;
       logEvent('ad_load_failed', {
-        adProvider: 'levelplay',
+        adProvider,
         surface: 'battle_invite',
         error: String(error),
       });
       finish();
     };
-    if (!canRequestAds) {
+    const sdk = getAdSdk();
+    if (!canRequestAds || !sdk) {
       finish();
       return;
     }
@@ -64,29 +61,37 @@ export default function BattleInviteAd({onDone}: Props): JSX.Element {
     void initializeMobileAds()
       .then(async () => {
         if (finished) return;
-        await LevelPlay.setMetaData(REWARDED_SERVER_PARAMS, [
-          `${REWARD_PURPOSE_PARAM}=${BATTLE_AD_PURPOSE}`,
-        ]);
-        ad = new LevelPlayRewardedAd(levelPlayConfig.rewardedAdUnitId);
-        ad.setListener({
-          onAdLoaded: () => {
-            if (finished) return;
-            void ad?.showAd().catch(fallback);
+        const created = await sdk.createRewardedAd(
+          {purpose: 'battle'},
+          {
+            onLoaded: () => {
+              if (finished) return;
+              void created.show().catch(fallback);
+            },
+            onLoadFailed: fallback,
+            onDisplayed: (network) => {
+              clearTimeout(loadTimer);
+              logEvent('ad_displayed', {
+                adProvider,
+                network,
+                surface: 'battle_invite',
+              });
+            },
+            onDisplayFailed: fallback,
+            onRewarded: () => {},
+            onClosed: finish,
           },
-          onAdLoadFailed: fallback,
-          onAdDisplayed: (info) => {
-            clearTimeout(loadTimer);
-            logEvent('ad_displayed', {
-              adProvider: 'levelplay',
-              network: info.adNetwork,
-              surface: 'battle_invite',
-            });
-          },
-          onAdDisplayFailed: fallback,
-          onAdRewarded: () => {},
-          onAdClosed: finish,
-        });
-        return ad.loadAd();
+        );
+        if (finished) {
+          void created
+            .remove()
+            .catch((error: unknown) =>
+              logError(error, 'battle_invite_ad_cleanup'),
+            );
+          return;
+        }
+        ad = created;
+        return created.load();
       })
       .catch(fallback);
 

@@ -9,6 +9,11 @@ import {
   REWARD_PURPOSE_PARAM,
   REWARD_USER_PARAM,
 } from './utils/levelPlay';
+import {
+  isAdMobGrantMode,
+  isMartieRewardUnit,
+  verifyAdMobCallback,
+} from './utils/admob';
 
 const AD_REWARD_BULBS = 2;
 const MAX_BULB_COUNT = 9999;
@@ -126,6 +131,66 @@ export const levelPlayRewardCallback = httpAction(async (ctx, request) => {
   // change the outcome.
   log(grant ? result : `shadow_${result}`);
   return new Response(`${eventId}:OK`, {status: 200});
+});
+
+/**
+ * AdMob rewarded server-side verification callback.
+ *
+ * Configure on each AdMob rewarded ad unit: server-side verification →
+ * `https://<CONVEX_SITE_URL>/admob/reward`. The app sends the signed-in
+ * Convex user id as `user_id` and tags battle invite ads with
+ * `custom_data=battle`. Only Martie's reward units count, since Google signs
+ * every publisher's callbacks alike. Callbacks only credit bulbs with
+ * `ADMOB_SSV_MODE=grant`; until then they run in shadow mode. AdMob retries
+ * anything but a 200.
+ */
+export const adMobRewardCallback = httpAction(async (ctx, request) => {
+  const params = new URL(request.url).searchParams;
+  const transactionId = params.get('transaction_id') ?? '';
+  const appUserId = params.get('user_id') ?? '';
+  const log = (outcome: string) =>
+    console.log(
+      `[admob] ${outcome} event=${transactionId} user=${appUserId ? 'custom' : 'none'}`,
+    );
+
+  if (!transactionId || !params.get('signature')) {
+    log('missing_parameters');
+    return new Response('Missing parameters', {status: 400});
+  }
+  if (!(await verifyAdMobCallback(request.url))) {
+    log('invalid_signature');
+    return new Response('Invalid signature', {status: 403});
+  }
+  if (!isMartieRewardUnit(params.get('ad_unit'))) {
+    log('unknown_ad_unit');
+    return new Response('OK', {status: 200});
+  }
+  const issuedAt = Number(params.get('timestamp'));
+  if (
+    Number.isFinite(issuedAt) &&
+    Date.now() - issuedAt > MAX_CALLBACK_AGE_MS
+  ) {
+    log('expired');
+    return new Response('Expired event', {status: 410});
+  }
+  if (params.get('custom_data') === BATTLE_AD_PURPOSE) {
+    log('battle_invite');
+    return new Response('OK', {status: 200});
+  }
+  // Guests and AdMob's console test have no account; retrying cannot help.
+  if (!appUserId) {
+    log('no_user');
+    return new Response('OK', {status: 200});
+  }
+
+  const grant = isAdMobGrantMode();
+  const result = await ctx.runMutation(internal.adReward.grantFromCallback, {
+    eventId: `admob:${transactionId}`,
+    appUserId,
+    dryRun: !grant,
+  });
+  log(grant ? result : `shadow_${result}`);
+  return new Response('OK', {status: 200});
 });
 
 export const grantFromCallback = internalMutation({

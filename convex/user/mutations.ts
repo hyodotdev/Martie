@@ -5,6 +5,7 @@ import {getAuthUserId} from '../utils/auth';
 import {v4 as uuidv4} from 'uuid';
 import type {Doc, Id} from '../_generated/dataModel';
 import {isLevelPlayGrantMode} from '../utils/levelPlay';
+import {isAdMobGrantMode} from '../utils/admob';
 
 //* 아래 함수는 서버랑 클라이언트 각각 중복으로 구현되어 있습니다.
 // Generate level thresholds with exponential growth
@@ -448,9 +449,9 @@ export const claimDailyCheckIn = mutation({
   },
 });
 
-// Recharge after a rewarded ad flow. When LevelPlay server callbacks are
-// configured, a completed ad is granted by the callback (`adReward.ts`) and
-// this returns `pending`. Free recharges (no fill, no consent, web) are
+// Recharge after a rewarded ad flow. When the ad SDK's server callbacks are
+// in grant mode, a completed ad is granted by the callback (`adReward.ts`)
+// and this returns `pending`. Free recharges (no fill, no consent, web) are
 // limited per UTC day.
 export const claimRechargeBulbs = mutation({
   args: {
@@ -460,20 +461,24 @@ export const claimRechargeBulbs = mutation({
       v.literal('consent_unavailable'),
       v.literal('web'),
     ),
+    // Clients from before AdMob only use LevelPlay.
+    adProvider: v.optional(v.union(v.literal('levelplay'), v.literal('admob'))),
   },
   returns: v.object({
     granted: v.number(),
     pending: v.boolean(),
     bulbCount: v.number(),
   }),
-  handler: async (ctx, {reason}) => {
+  handler: async (ctx, {reason, adProvider = 'levelplay'}) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new ConvexError('Sign in to recharge bulbs');
 
     const profile = await ensureUserProfile(ctx, userId);
     const bulbCount = profile.bulbCount ?? 0;
 
-    if (reason === 'completed' && isLevelPlayGrantMode()) {
+    const callbackGrants =
+      adProvider === 'admob' ? isAdMobGrantMode() : isLevelPlayGrantMode();
+    if (reason === 'completed' && callbackGrants) {
       return {granted: 0, pending: true, bulbCount};
     }
 

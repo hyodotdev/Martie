@@ -10,16 +10,15 @@ import {api} from '../../convex/_generated/api';
 import CustomLoadingIndicator from '../../src/uis/CustomLoadingIndicator';
 import {t} from '../../src/STRINGS';
 import {logEvent} from '../../src/utils/analytics';
-import LevelPlayReward from '../../src/features/adReward/LevelPlayReward';
+import AdReward from '../../src/features/adReward/AdReward';
+import {adProvider} from '../../src/utils/ads/adProvider';
 
 export default function AdRewarded(): JSX.Element {
   const currentUser = useQuery(api.user.queries.currentUser);
 
   useEffect(() => {
     if (currentUser !== undefined) {
-      logEvent('ad_provider_selected', {
-        adProvider: 'levelplay',
-      });
+      logEvent('ad_provider_selected', {adProvider});
     }
   }, [currentUser]);
 
@@ -36,7 +35,7 @@ export default function AdRewarded(): JSX.Element {
   return (
     <>
       <Stack.Screen options={{headerShown: false}} />
-      <LevelPlayReward />
+      <AdReward />
     </>
   );
 }

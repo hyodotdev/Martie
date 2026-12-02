@@ -2,7 +2,7 @@
 
 import {httpActionGeneric, httpRouter} from 'convex/server';
 import {auth} from './auth';
-import {levelPlayRewardCallback} from './adReward';
+import {adMobRewardCallback, levelPlayRewardCallback} from './adReward';
 
 const http = httpRouter();
 
@@ -48,6 +48,13 @@ http.route({
   path: '/levelplay/reward',
   method: 'POST',
   handler: levelPlayRewardCallback,
+});
+
+// AdMob rewarded-ad server-side verification callback (see convex/adReward.ts).
+http.route({
+  path: '/admob/reward',
+  method: 'GET',
+  handler: adMobRewardCallback,
 });
 
 export default http;

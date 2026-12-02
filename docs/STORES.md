@@ -63,6 +63,26 @@ console links out (`bun run test:stores` checks this file).
   inside ad mediation code (Tapjoy, Inneractive) are enough to fail it, even
   when the functionality review passes on every device.
 
+## Ads
+
+- `ads.config.js` picks the ad SDK per store (AdMob or LevelPlay) and holds
+  every app id and ad unit id. A store's binary links only the SDKs its store
+  uses, so a change ships with that store's next native build, not an update.
+  Switching an existing local `android/` folder to another store needs
+  `expo prebuild --clean`; CI builds start from a fresh checkout.
+- Only Martie's own reward units (`ads.config.js`) can credit bulbs through
+  `/admob/reward`: Google signs every publisher's callbacks with the same keys.
+- Fire OS uses AdMob: LevelPlay's mediation code fails Amazon's COPPA review.
+  Fire tablets have no Google Play services, so AdMob fills fewer requests
+  there; a rewarded ad that does not fill falls back to a free recharge.
+- Rewarded ads credit bulbs through server callbacks to Convex:
+  `/levelplay/reward` and `/admob/reward` (AdMob server-side verification, set
+  on each rewarded ad unit). Each runs in shadow mode, verifying and logging
+  only, until `LEVELPLAY_S2S_MODE=grant` or `ADMOB_SSV_MODE=grant` is set.
+- AdMob builds send `adProvider` with each recharge claim, so deploy Convex
+  before an AdMob build or update reaches users.
+- Vega and the web build have no ad SDK and grant a limited free recharge.
+
 ## Amazon Vega OS
 
 - Vega shares the Fire OS listing but has its own release track, binary

@@ -3,6 +3,7 @@ import {immer} from 'zustand/middleware/immer';
 
 import {logEvent} from '../utils/analytics';
 import {logError} from '../utils/error';
+import {adProvider} from '../utils/ads/adProvider';
 import {
   gatherAdConsent,
   initializeMobileAds,
@@ -53,7 +54,7 @@ export const useAdConsentStore = create<AdConsentStoreType>()(
       set((state) => {
         state.isMobileAdsReady = true;
       });
-      logEvent('levelplay_sdk_initialized');
+      logEvent('levelplay_sdk_initialized', {adProvider});
     };
 
     return {
