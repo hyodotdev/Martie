@@ -93,7 +93,9 @@ console links out (`bun run test:stores` checks this file).
   Console. Builds need Vega SDK 0.20 or newer.
 - To fix a rejected Vega release, upload a new build number on that release's
   own page. Uploading under a new upcoming version instead fails with a
-  "No binary found with encryptedBinaryId" error.
+  "No binary found with encryptedBinaryId" error. Delete the rejected build's
+  file on that page, then select the Vega Fire TV models for the new file; a
+  new file starts with no devices selected.
 - The Vega WebView leaves DOM storage off unless `domStorageEnabled` is set.
   Without it `localStorage` is null and the web app renders a blank screen.
 - Amazon's Cloud App Program streams Fire TV apps that Amazon selects to Vega
