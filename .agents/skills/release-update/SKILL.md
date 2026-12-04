@@ -149,6 +149,19 @@ ALPHA, submitted, in review, live.
 
 ## Submit To Stores
 
+Store API keys live outside the repository in the shared folder
+`~/Desktop/CPK/스토어 인증`, whose README lists them. Never copy that folder
+into the repository and never print its values. The scripts below read:
+
+- Google Play: `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE` set to
+  `Google Play 인증/service-account.json` in that folder;
+- App Store: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_PATH` from
+  `Apple 인증/asc.env` (`set -a; . "<folder>/Apple 인증/asc.env"; set +a`).
+
+Before a store step, confirm access read-only with `asc check`, `asc inspect
+--app-id <app id> --bundle-id dev.hyo.martie --version <v>`, `gplay check` and
+`gplay inspect --package dev.hyo.martie`.
+
 1. Store uploads come from the Codemagic tag workflows `android-production`
    and `ios-production`, which submit with the `codemagic` EAS profile: a Play
    internal draft and a TestFlight build. Do not use the local
@@ -157,8 +170,8 @@ ALPHA, submitted, in review, live.
    localized notes and without the checks below.
 2. Confirm the selected EAS build IDs rather than assuming `--latest` points to
    the intended commit.
-3. Move the Android internal draft to production with the maintenance kit's
-   Play service account in `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`. First confirm on
+3. Move the Android internal draft to production with the shared Play
+   service account in `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`. First confirm on
    the public listing that the previous release is live (`docs/STORES.md`):
    the API reports a release still in review as completed, and promoting
    replaces it.
@@ -177,7 +190,7 @@ ALPHA, submitted, in review, live.
 
 4. `ios-production` only uploads to TestFlight. Submit for App Review with
    `scripts/stores/app-store-submit.mjs --version <v> --build <n>`, run with
-   the maintenance kit's team key in `ASC_KEY_ID`, `ASC_ISSUER_ID` and
+   the shared team key in `ASC_KEY_ID`, `ASC_ISSUER_ID` and
    `ASC_KEY_PATH`. Without `--submit` it prints the plan (create or reuse the
    version, attach the build, What's New per locale from
    `release-notes/<v>.json`, submit) and writes nothing; it refuses while any
@@ -187,16 +200,16 @@ MANUAL` holds the approved version for a manual release; `--phased` rolls
    it out over 7 days. Do not claim App Review submission from an upload alone.
 5. Add release notes before requesting review. Never overwrite unrelated
    localized metadata. Amazon and Horizon get them on upload. For the others,
-   with the maintenance kit's credentials:
-   - Google Play: `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE=<kit Play service account>
+   with the shared credentials:
+   - Google Play: `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE=<shared service account>
 node scripts/stores/google-play-notes.mjs apply --version-code <code>`
      (add `--dry-run` first). It sets each listing language's notes on the
      draft release that holds the code and refuses a release users can
      already see unless `--allow-live`.
    - App Store: `app-store-submit.mjs` sets What's New (step 4). To change
      it on a version without submitting, `node scripts/stores/release-notes.mjs
-asc-changes` writes a change file for the kit's `asc prepare` and `asc
-apply --approve <hash>`.
+asc-changes` writes a change file for `asc prepare` and `asc apply
+--approve <hash>`.
 6. If credentials, agreements, compliance answers, 2FA, or a manual product
    choice blocks submission, stop at the exact boundary and preserve completed
    uploads.
