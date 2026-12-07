@@ -145,13 +145,22 @@ async function describe(editId, {everyDevice = false} = {}) {
       `/edits/${editId}/apks/${apk.id}/targeting`,
       {soft: true},
     );
-    if (status !== 200) {
+    if (
+      status === 400 &&
+      /Unable to fetch the request scope/.test(JSON.stringify(targeting))
+    ) {
       otherBinaries.add(apk.id);
       console.log(
-        `Binary ${apk.name ?? apk.id} (${apk.id}) has no Fire OS targeting ` +
-          `(${status}); left as it is`,
+        `Binary ${apk.name ?? apk.id} (${apk.id}) has no Fire OS targeting; ` +
+          'left as it is',
       );
       continue;
+    }
+    if (status !== 200) {
+      fail(
+        `GET /edits/${editId}/apks/${apk.id}/targeting -> ${status}\n` +
+          JSON.stringify(targeting),
+      );
     }
     apks.push(apk);
     const devices = targetedDevices(targeting);
