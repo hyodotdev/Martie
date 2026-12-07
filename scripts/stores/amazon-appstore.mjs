@@ -128,13 +128,41 @@ async function openEdit({create}) {
   return {edit: (await call('POST', '/edits')).body, created: true};
 }
 
+// Ids of binaries in an edit that are not Fire OS binaries. The Vega OS
+// release track shares the edit, and its VPKG has no Fire OS targeting:
+// that request returns 400.
+const otherBinaries = new Set();
+
+const fireOsBinaries = (binaries) =>
+  binaries.filter((binary) => !otherBinaries.has(binary.id));
+
+// Prints the edit's Fire OS binaries and their targeting, and returns them.
 async function describe(editId, {everyDevice = false} = {}) {
-  const apks = (await call('GET', `/edits/${editId}/apks`)).body ?? [];
-  for (const apk of apks) {
-    const {body: targeting} = await call(
+  const apks = [];
+  for (const apk of (await call('GET', `/edits/${editId}/apks`)).body ?? []) {
+    const {status, body: targeting} = await call(
       'GET',
       `/edits/${editId}/apks/${apk.id}/targeting`,
+      {soft: true},
     );
+    if (
+      status === 400 &&
+      /Unable to fetch the request scope/.test(JSON.stringify(targeting))
+    ) {
+      otherBinaries.add(apk.id);
+      console.log(
+        `Binary ${apk.name ?? apk.id} (${apk.id}) has no Fire OS targeting; ` +
+          'left as it is',
+      );
+      continue;
+    }
+    if (status !== 200) {
+      fail(
+        `GET /edits/${editId}/apks/${apk.id}/targeting -> ${status}\n` +
+          JSON.stringify(targeting),
+      );
+    }
+    apks.push(apk);
     const devices = targetedDevices(targeting);
     const statuses = {};
     for (const device of [
@@ -227,7 +255,7 @@ async function replaceBinary(editId, old, file) {
     await call('POST', `${path}/upload`, {body: apk, headers});
     console.log(`Uploaded ${basename(file)}`);
   }
-  const binaries = (await call('GET', path)).body ?? [];
+  const binaries = fireOsBinaries((await call('GET', path)).body ?? []);
   if (binaries.length !== 1) {
     fail(`Expected one binary after the upload, found ${binaries.length}`);
   }
