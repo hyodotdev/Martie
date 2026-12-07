@@ -1,12 +1,7 @@
-//* This file is needed for convex auth
-
 import {httpActionGeneric, httpRouter} from 'convex/server';
-import {auth} from './auth';
 import {adMobRewardCallback, levelPlayRewardCallback} from './adReward';
 
 const http = httpRouter();
-
-auth.addHttpRoutes(http);
 
 // Naver Pay 결제형 returnUrl landing page. The app WebView intercepts
 // navigation to this URL before it loads; this is only a fallback.

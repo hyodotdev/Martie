@@ -8,7 +8,6 @@
  * @module
  */
 
-import type * as ResendOTP from "../ResendOTP.js";
 import type * as actions from "../actions.js";
 import type * as adReward from "../adReward.js";
 import type * as amazon from "../amazon.js";
@@ -27,7 +26,6 @@ import type * as article_mutations from "../article/mutations.js";
 import type * as article_queries from "../article/queries.js";
 import type * as articleLanguage_mutations from "../articleLanguage/mutations.js";
 import type * as articleLanguage_queries from "../articleLanguage/queries.js";
-import type * as auth from "../auth.js";
 import type * as battle_helpers from "../battle/helpers.js";
 import type * as battle_logic from "../battle/logic.js";
 import type * as battle_mutations from "../battle/mutations.js";
@@ -89,9 +87,11 @@ import type * as schema_quizSubmissions from "../schema/quizSubmissions.js";
 import type * as schema_quizzes from "../schema/quizzes.js";
 import type * as schema_rankCategories from "../schema/rankCategories.js";
 import type * as schema_ranks from "../schema/ranks.js";
+import type * as schema_reviewCodeAttempts from "../schema/reviewCodeAttempts.js";
 import type * as schema_reviewQueue from "../schema/reviewQueue.js";
 import type * as schema_userCategories from "../schema/userCategories.js";
 import type * as schema_userProfiles from "../schema/userProfiles.js";
+import type * as schema_users from "../schema/users.js";
 import type * as seeds from "../seeds.js";
 import type * as toss from "../toss.js";
 import type * as types from "../types.js";
@@ -115,7 +115,6 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  ResendOTP: typeof ResendOTP;
   actions: typeof actions;
   adReward: typeof adReward;
   amazon: typeof amazon;
@@ -134,7 +133,6 @@ declare const fullApi: ApiFromModules<{
   "article/queries": typeof article_queries;
   "articleLanguage/mutations": typeof articleLanguage_mutations;
   "articleLanguage/queries": typeof articleLanguage_queries;
-  auth: typeof auth;
   "battle/helpers": typeof battle_helpers;
   "battle/logic": typeof battle_logic;
   "battle/mutations": typeof battle_mutations;
@@ -196,9 +194,11 @@ declare const fullApi: ApiFromModules<{
   "schema/quizzes": typeof schema_quizzes;
   "schema/rankCategories": typeof schema_rankCategories;
   "schema/ranks": typeof schema_ranks;
+  "schema/reviewCodeAttempts": typeof schema_reviewCodeAttempts;
   "schema/reviewQueue": typeof schema_reviewQueue;
   "schema/userCategories": typeof schema_userCategories;
   "schema/userProfiles": typeof schema_userProfiles;
+  "schema/users": typeof schema_users;
   seeds: typeof seeds;
   toss: typeof toss;
   types: typeof types;

@@ -18,11 +18,6 @@ import * as SecureStore from 'expo-secure-store';
 import {ConvexAuthProvider} from '@convex-dev/auth/react';
 import {ConvexReactClient} from 'convex/react';
 import {api} from '../convex/_generated/api';
-import {useLegacySessionUpgrade} from '../src/hooks/useLegacySessionUpgrade';
-import {
-  authStorageNamespace,
-  type KeyValueStorage,
-} from '../src/utils/legacySession';
 import ErrorBoundary from 'react-native-error-boundary';
 import DisplayNameModal from '../src/modals/DisplayNameModal';
 import ForceUpdateModal from '../src/modals/ForceUpdateModal';
@@ -88,17 +83,6 @@ const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL!, {
 });
 
 const isNativeApp = Platform.OS === 'android' || Platform.OS === 'ios';
-
-// Where Convex Auth keeps the session: secure storage in the app, and its
-// default, localStorage, on the web.
-const authStorage: KeyValueStorage = isNativeApp
-  ? secureStorage
-  : {
-      getItem: async (key) => globalThis.localStorage?.getItem(key) ?? null,
-      setItem: async (key, value) =>
-        globalThis.localStorage?.setItem(key, value),
-      removeItem: async (key) => globalThis.localStorage?.removeItem(key),
-    };
 
 function pickFirstQueryValue(
   value: string | string[] | undefined,
@@ -465,12 +449,6 @@ const Content = styled.View`
 
 function RootLayout(): JSX.Element | null {
   const isDarkMode = storage.getBoolean(Storage.ThemeType);
-  // The splash stays up until the session from before 2.8.0 is traded.
-  const isAuthStorageReady = useLegacySessionUpgrade({
-    convexUrl: process.env.EXPO_PUBLIC_CONVEX_URL!,
-    storage: authStorage,
-  });
-  if (!isAuthStorageReady) return null;
 
   return (
     <GestureHandlerRootView
@@ -488,11 +466,9 @@ function RootLayout(): JSX.Element | null {
             isAuthenticated: api.emailAuth.isAuthenticated,
           }}
           storage={isNativeApp ? secureStorage : undefined}
-          // Convex Auth 0.0.x used the same key names under the bare
-          // deployment URL; `useLegacySessionUpgrade` trades those.
-          storageNamespace={authStorageNamespace(
-            process.env.EXPO_PUBLIC_CONVEX_URL!,
-          )}
+          // Sessions since 2.8.0 live under this namespace; changing it
+          // signs everyone out.
+          storageNamespace={`${process.env.EXPO_PUBLIC_CONVEX_URL!}/auth2`}
           // Martie has no OAuth sign-in to resume from a redirect.
           ambientSignIns={[]}
         >
