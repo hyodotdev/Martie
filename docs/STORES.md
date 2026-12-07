@@ -53,6 +53,12 @@ console links out (`bun run test:stores` checks this file).
 - Amazon takes each versionCode once (`error_apk_version_already_uploaded`).
 - Every write returns `412 Precondition Failed` while a version is in review,
   so ship the next Fire OS version only after the previous one is live.
+- A rejected upcoming version stays open as "Pending Action", and the API
+  cannot change it (reading its targeting fails). Fix it in the Developer
+  Console, or delete it there so the next upload starts a new edit.
+- The Vega OS release track shares the edit: the API lists the live Vega
+  VPKG among the edit's binaries, and its targeting request returns 400.
+  Leave that binary alone.
 - A listing update needs `recentChanges`, and the edit does not validate until
   release notes are set. Committing the edit is the review submission.
 - Martie targets Fire tablets only. A Fire OS binary cannot run on Vega OS
