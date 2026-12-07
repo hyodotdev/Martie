@@ -116,6 +116,13 @@ console links out (`bun run test:stores` checks this file).
   to another channel in the dashboard instead of uploading it again.
 - Horizon builds need targetSdk 34, arm64-v8a only, and no
   `READ_PHONE_STATE`.
+- Store screenshots must show the app as it runs in the headset; emulator
+  mockups and images with a QR code fail VRC.Quest.Asset.5.
+- Meta's app policy (2.1) and VRC.Quest.Ads.1 allow ads only in apps that
+  are a window into an existing service or social media apps, unless Meta
+  agrees in writing. The ads answer is part of each submission's build.
+- Quest has no Google Play services. LevelPlay rewarded ads did not fill on
+  a Quest 3, so the rewarded flow falls back to a free recharge there.
 
 ## Codemagic
 
