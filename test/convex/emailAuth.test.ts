@@ -50,11 +50,9 @@ jest.mock('../../convex/_generated/api', () => ({
     emailAuth: {
       createLinkUser: 'createLinkUser',
       createReviewUser: 'createReviewUser',
-      createLegacyUser: 'createLegacyUser',
       userByEmail: 'userByEmail',
       deliverSignInLink: 'deliverSignInLink',
       sendSignInLinkEmail: 'sendSignInLinkEmail',
-      consumeLegacySession: 'consumeLegacySession',
       takeReviewCodeAttempt: 'takeReviewCodeAttempt',
       resetReviewCodeAttempts: 'resetReviewCodeAttempts',
     },
@@ -300,88 +298,6 @@ describe('deliverSignInLink', () => {
   });
 });
 
-describe('consumeLegacySession', () => {
-  type Row = {_id: string; [key: string]: unknown};
-
-  function makeDb(rows: Row[]) {
-    const byId = new Map(rows.map((row) => [row._id, row]));
-    return {
-      byId,
-      normalizeId: (_table: string, id: string) => (id ? id : null),
-      get: jest.fn((id: string) => Promise.resolve(byId.get(id) ?? null)),
-      delete: jest.fn((id: string) => {
-        byId.delete(id);
-        return Promise.resolve();
-      }),
-      query: () => ({
-        withIndex: (
-          _index: string,
-          select: (q: {eq: (field: string, value: string) => unknown}) => void,
-        ) => {
-          let sessionId = '';
-          select({
-            eq: (_field, value) => {
-              sessionId = value;
-              return undefined;
-            },
-          });
-          return {
-            collect: () =>
-              Promise.resolve(
-                [...byId.values()].filter(
-                  (row) => row.sessionId === sessionId,
-                ),
-              ),
-          };
-        },
-      }),
-    };
-  }
-
-  const consume = () =>
-    loadEmailAuth().consumeLegacySession as unknown as {
-      _handler: (
-        ctx: {db: ReturnType<typeof makeDb>},
-        args: {refreshToken: string},
-      ) => Promise<string | null>;
-    };
-
-  const future = Date.now() + 60_000;
-  const session = {_id: 'session', userId: 'user', expirationTime: future};
-  const token = {_id: 'token', sessionId: 'session', expirationTime: future};
-
-  it('trades the newest token of a live session once', async () => {
-    const db = makeDb([session, token]);
-
-    await expect(
-      consume()._handler({db}, {refreshToken: 'token|session'}),
-    ).resolves.toBe('user');
-    expect(db.byId.size).toBe(0);
-  });
-
-  it('refuses a token that a later refresh replaced', async () => {
-    const child = {...token, _id: 'child', parentRefreshTokenId: 'token'};
-    const db = makeDb([session, token, child]);
-
-    await expect(
-      consume()._handler({db}, {refreshToken: 'token|session'}),
-    ).resolves.toBeNull();
-    expect(db.delete).not.toHaveBeenCalled();
-  });
-
-  it('refuses expired, mismatched and malformed tokens', async () => {
-    const expired = {...token, expirationTime: Date.now() - 1};
-    const db = makeDb([session, expired]);
-
-    for (const refreshToken of ['token|session', 'token|other', 'garbage']) {
-      await expect(
-        consume()._handler({db}, {refreshToken}),
-      ).resolves.toBeNull();
-    }
-    expect(db.delete).not.toHaveBeenCalled();
-  });
-});
-
 describe('takeReviewCodeAttempt', () => {
   type Limit = {_id: string; lastAttemptTime: number; attemptsLeft: number};
 
@@ -421,6 +337,10 @@ describe('takeReviewCodeAttempt', () => {
     }
     expect(results.filter(Boolean)).toHaveLength(10);
     expect(results[10]).toBe(false);
+    expect(db.insert).toHaveBeenCalledWith(
+      'reviewCodeAttempts',
+      expect.objectContaining({email: 'a@example.com'}),
+    );
   });
 
   it('gives the attempts back after an hour', async () => {

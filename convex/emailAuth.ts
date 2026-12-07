@@ -15,8 +15,7 @@ import {sendResendEmail} from './utils/resendClient';
 import {parseEmailList} from './utils/emailList';
 import {fixedOtpCodeFor} from './utils/fixedOtp';
 
-// Convex Auth 2. Apps from 2.8.0 sign in with an emailed link; older apps
-// keep the email codes of `convex/auth.ts` until they update.
+// Convex Auth 2. Apps from 2.8.0 sign in with an emailed link.
 //
 // Martie's sign-in methods are custom methods on `bindMethod`, which Convex
 // Auth 2.1 marks internal. Keep `@convex-dev/auth` pinned to an exact
@@ -87,19 +86,6 @@ export const createReviewUser = internalMutation({
   },
   returns: v.id('users'),
   handler: async (ctx, {method}) => insertUser(ctx, method.profile.email),
-});
-
-export const createLegacyUser = internalMutation({
-  args: {
-    method: v.object({
-      name: v.literal('martieLegacySession'),
-      profile: v.object({}),
-    }),
-  },
-  returns: v.id('users'),
-  handler: async () => {
-    throw new Error('A legacy session only signs in an existing user');
-  },
 });
 
 /**
@@ -397,22 +383,20 @@ export const signInWithReviewCode = review.authMutation({
 // Like the email codes before 2.8.0: 10 failed codes per address per hour.
 const REVIEW_CODE_ATTEMPTS = 10;
 const REVIEW_CODE_WINDOW_MS = 60 * 60 * 1000;
-const reviewCodeLimitId = (email: string) => `martieReviewCode:${email}`;
 
 /** Use up one attempt; false once the address has none left this hour. */
 export const takeReviewCodeAttempt = internalMutation({
   args: {email: v.string()},
   returns: v.boolean(),
   handler: async (ctx, {email}) => {
-    const identifier = reviewCodeLimitId(email);
     const now = Date.now();
     const limit = await ctx.db
-      .query('authRateLimits')
-      .withIndex('identifier', (q) => q.eq('identifier', identifier))
+      .query('reviewCodeAttempts')
+      .withIndex('by_email', (q) => q.eq('email', email))
       .unique();
     if (limit === null) {
-      await ctx.db.insert('authRateLimits', {
-        identifier,
+      await ctx.db.insert('reviewCodeAttempts', {
+        email,
         lastAttemptTime: now,
         attemptsLeft: REVIEW_CODE_ATTEMPTS - 1,
       });
@@ -436,87 +420,10 @@ export const resetReviewCodeAttempts = internalMutation({
   returns: v.null(),
   handler: async (ctx, {email}) => {
     const limit = await ctx.db
-      .query('authRateLimits')
-      .withIndex('identifier', (q) =>
-        q.eq('identifier', reviewCodeLimitId(email)),
-      )
+      .query('reviewCodeAttempts')
+      .withIndex('by_email', (q) => q.eq('email', email))
       .unique();
     if (limit !== null) await ctx.db.delete(limit._id);
     return null;
-  },
-});
-
-const legacy: MethodBuilders<Record<string, never>> = core.bindMethod<
-  'martieLegacySession',
-  Record<string, never>
->({
-  name: 'martieLegacySession',
-  createUser: internal.emailAuth.createLegacyUser,
-});
-
-/**
- * Trade the refresh token an app kept from Convex Auth 0.0.x for a Convex
- * Auth 2 session of the same user, so updating to 2.8.0 signs nobody out.
- * The old session is deleted, thus the old token works only once.
- */
-export const upgradeLegacySession = legacy.authMutation({
-  args: {refreshToken: v.string()},
-  handler: async (
-    ctx,
-    {refreshToken},
-  ): Promise<SignInResult<'INVALID_SESSION'>> => {
-    const userId: Id<'users'> | null = await ctx.runMutation(
-      internal.emailAuth.consumeLegacySession,
-      {refreshToken},
-    );
-    if (userId === null) {
-      return {status: 'error' as const, error: 'INVALID_SESSION' as const};
-    }
-    const tokens = await ctx.convexAuth.completeSignIn({
-      userId,
-      profile: {},
-      authenticatedBy: components.auth,
-    });
-    return {status: 'complete' as const, tokens};
-  },
-});
-
-export const consumeLegacySession = internalMutation({
-  args: {refreshToken: v.string()},
-  returns: v.union(v.id('users'), v.null()),
-  handler: async (ctx, {refreshToken}) => {
-    // Convex Auth 0.0.x refresh tokens are `${refreshTokenId}|${sessionId}`.
-    const [rawTokenId, rawSessionId] = refreshToken.split('|');
-    const tokenId = ctx.db.normalizeId('authRefreshTokens', rawTokenId ?? '');
-    const sessionId = ctx.db.normalizeId('authSessions', rawSessionId ?? '');
-    if (tokenId === null || sessionId === null) return null;
-
-    const now = Date.now();
-    const token = await ctx.db.get(tokenId);
-    const session = await ctx.db.get(sessionId);
-    if (
-      token === null ||
-      session === null ||
-      token.sessionId !== sessionId ||
-      token.expirationTime <= now ||
-      session.expirationTime <= now
-    ) {
-      return null;
-    }
-
-    const tokens = await ctx.db
-      .query('authRefreshTokens')
-      .withIndex('sessionId', (q) => q.eq('sessionId', sessionId))
-      .collect();
-    // Only the newest token of the session may be traded: an older one was
-    // already replaced, so whoever holds it is not the current holder.
-    if (tokens.some((other) => other.parentRefreshTokenId === tokenId)) {
-      return null;
-    }
-    for (const other of tokens) {
-      await ctx.db.delete(other._id);
-    }
-    await ctx.db.delete(sessionId);
-    return session.userId;
   },
 });

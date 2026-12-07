@@ -1,6 +1,6 @@
 import {defineSchema} from 'convex/server';
-import {authTables} from '@convex-dev/auth-v1/server';
 
+import {usersTable} from './schema/users';
 import {userProfilesTable} from './schema/userProfiles';
 import {imagesTable} from './schema/images';
 import {categoriesTable} from './schema/categories';
@@ -21,6 +21,7 @@ import {leaguesTable} from './schema/leagues';
 import {reviewQueueTable} from './schema/reviewQueue';
 import {quizSubmissionsTable} from './schema/quizSubmissions';
 import {adRewardEventsTable} from './schema/adRewardEvents';
+import {reviewCodeAttemptsTable} from './schema/reviewCodeAttempts';
 import {
   battlesTable,
   battleRoundsTable,
@@ -34,7 +35,8 @@ import {
 } from './schema/analytics';
 
 export default defineSchema({
-  ...authTables,
+  users: usersTable,
+  reviewCodeAttempts: reviewCodeAttemptsTable,
   userProfiles: userProfilesTable,
   images: imagesTable,
   categories: categoriesTable,
