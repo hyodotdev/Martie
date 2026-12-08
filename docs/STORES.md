@@ -128,7 +128,8 @@ console links out (`bun run test:stores` checks this file).
   are a window into an existing service or social media apps, unless Meta
   agrees in writing. The ads answer is part of each submission's build.
 - Quest has no Google Play services. LevelPlay rewarded ads did not fill on
-  a Quest 3, so the rewarded flow falls back to a free recharge there.
+  a Quest 3, so Horizon moved to AdMob, which fills on Fire tablets without
+  Google Play services too.
 
 ## Codemagic
 
