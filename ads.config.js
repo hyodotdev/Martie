@@ -15,7 +15,8 @@ const providers = {
   googlePlay: 'levelplay',
   // Amazon's children's-policy review rejects LevelPlay's mediation code.
   amazon: 'admob',
-  horizon: 'levelplay',
+  // LevelPlay never filled a rewarded ad on a Quest 3.
+  horizon: 'admob',
 };
 
 // AdMob's reward units ("전구획득") use the rewarded interstitial format. An
