@@ -150,7 +150,7 @@ ALPHA, submitted, in review, live.
 ## Submit To Stores
 
 Store API keys live outside the repository in the shared folder
-`~/Desktop/CPK/스토어 인증`, whose README lists them. Never copy that folder
+`~/Desktop/Hyo Dev/스토어 인증`, whose README lists them. Never copy that folder
 into the repository and never print its values. The scripts below read:
 
 - Google Play: `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE` set to
