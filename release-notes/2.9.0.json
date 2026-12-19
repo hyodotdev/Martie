@@ -30,6 +30,17 @@
       "th": "คำตอบที่ถูกจะถูกนับเสมอ: ระบบตรวจคำตอบตามลำดับตัวเลือกที่คุณเห็น",
       "tw": "答對的題目現在一定會算對：測驗會依你看到的選項順序評分。",
       "vi": "Giờ đây câu trả lời đúng luôn được tính điểm: bài trắc nghiệm được chấm theo thứ tự lựa chọn bạn đã thấy."
+    },
+    "horizon": {
+      "en": "Behind-the-scenes improvements for a steadier quiz experience, plus minor bug fixes.",
+      "ko": "퀴즈를 더 안정적으로 즐길 수 있도록 내부를 개선하고 자잘한 버그를 고쳤어요.",
+      "ja": "クイズをより安定して楽しめるよう内部を改善し、細かな不具合を修正しました。",
+      "de": "Verbesserungen im Hintergrund für ein stabileres Quiz-Erlebnis sowie kleinere Fehlerbehebungen.",
+      "es": "Mejoras internas para una experiencia de quiz más estable y corrección de errores menores.",
+      "fr": "Améliorations internes pour des quiz plus stables, et corrections de bugs mineurs.",
+      "th": "ปรับปรุงการทำงานเบื้องหลังให้เล่นควิซได้เสถียรขึ้น และแก้ไขข้อบกพร่องเล็กน้อย",
+      "tw": "改善內部運作，讓測驗體驗更穩定，並修正一些小錯誤。",
+      "vi": "Cải thiện bên trong giúp trải nghiệm trắc nghiệm ổn định hơn, cùng một số sửa lỗi nhỏ."
     }
   }
 }
