@@ -35,8 +35,15 @@ function BattleRoomPage(): JSX.Element {
   const code = normalizeBattleCode(rawCode ?? '') ?? '';
   const router = useRouter();
   const navigation = useNavigation();
-  const {room, joinError, offsetMs, isAuthenticated, isAuthLoading, leave} =
-    useBattleRoom(code);
+  const {
+    room,
+    joinError,
+    hasJoined,
+    offsetMs,
+    isAuthenticated,
+    isAuthLoading,
+    leave,
+  } = useBattleRoom(code);
   const setReady = useMutation(api.battle.mutations.setReady);
   const buzz = useMutation(api.battle.mutations.buzz);
   const kickGuest = useMutation(api.battle.mutations.kickGuest);
@@ -338,7 +345,9 @@ function BattleRoomPage(): JSX.Element {
         </>
       );
     }
-    if (!joinError) {
+    // Someone else took the seat while this guest was away.
+    const reason = joinError ?? (hasJoined ? 'full' : null);
+    if (!reason) {
       return (
         <>
           {screenOptions}
@@ -350,8 +359,8 @@ function BattleRoomPage(): JSX.Element {
       <>
         {screenOptions}
         <BattleNotice
-          kind={joinError}
-          message={battleErrorMessage(joinError)}
+          kind={reason}
+          message={battleErrorMessage(reason)}
           actionText={t('battle.goHome')}
           onAction={goHome}
         />

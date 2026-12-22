@@ -21,6 +21,9 @@ export const BATTLE_JUDGE_MS = 3000;
 export const BATTLE_BUZZ_GRACE_MS = 500;
 export const BATTLE_HEARTBEAT_MS = 15000;
 export const BATTLE_PRESENCE_STALE_MS = 45000;
+// The host leaves the app to send the invite and chat, so an open room waits
+// this long for them to come back.
+export const BATTLE_ROOM_IDLE_MS = 30 * 60 * 1000;
 export const BATTLE_STAKE_BULBS = 1;
 export const BATTLE_MAX_ROOMS_PER_DAY = 30;
 export const BATTLE_CODE_LENGTH = 8;
@@ -244,6 +247,7 @@ export function checkJoin(
     status: BattleStatus;
     hostUserId: string;
     guestUserId?: string;
+    guestSeenAt?: number;
     hostSeenAt: number;
     kickedUserIds?: readonly string[];
   } | null,
@@ -261,8 +265,11 @@ export function checkJoin(
   if (battle.status === 'closed') return {ok: false, reason: 'closed'};
   if (battle.status === 'finished') return {ok: false, reason: 'finished'};
   if (battle.status === 'playing') return {ok: false, reason: 'started'};
-  if (battle.guestUserId) return {ok: false, reason: 'full'};
-  if (!isPresent(battle.hostSeenAt, now)) {
+  // A guest whose app is gone does not hold the seat.
+  if (battle.guestUserId && isPresent(battle.guestSeenAt, now)) {
+    return {ok: false, reason: 'full'};
+  }
+  if (now - battle.hostSeenAt > BATTLE_ROOM_IDLE_MS) {
     return {ok: false, reason: 'host_offline'};
   }
   if (bulbCount < BATTLE_STAKE_BULBS) {

@@ -128,7 +128,9 @@ export default function BattleResult({
           </Sticker>
         </HeroBody>
       </Sticker>
-      {result !== 'draw' && !opponentLeft && myScore === opponentScore ? (
+      {result !== 'draw' &&
+      room.endReason === 'completed' &&
+      myScore === opponentScore ? (
         <Typography.Body3
           style={css`
             text-align: center;

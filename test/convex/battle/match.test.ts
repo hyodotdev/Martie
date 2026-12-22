@@ -25,6 +25,7 @@ import {
   BATTLE_LAUNCH_MS,
   BATTLE_PRESENCE_STALE_MS,
   BATTLE_QUESTION_COUNT,
+  BATTLE_ROOM_IDLE_MS,
 } from '../../../convex/battle/logic';
 import {createFakeCtx, handlerOf, type FakeCtx} from './fakeDb';
 
@@ -692,10 +693,70 @@ describe('battle lobby', () => {
     ]);
   });
 
-  it('closes rooms whose host stopped sending heartbeats', async () => {
+  it('keeps the room for a host who left the app to send the invite', async () => {
     as(HOST);
     const {code} = await call.createRoom(ctx, {});
     clock += BATTLE_PRESENCE_STALE_MS + 1;
+    await expect(call.sweep(ctx, {})).resolves.toBe(0);
+    as(GUEST);
+    await expect(call.joinRoom(ctx, {code: code!})).resolves.toMatchObject({
+      ok: true,
+      role: 'guest',
+    });
+  });
+
+  it('lets another player take the seat of a guest who is gone', async () => {
+    as(HOST);
+    const {code} = await call.createRoom(ctx, {});
+    as(GUEST);
+    await call.joinRoom(ctx, {code: code!});
+    as(HOST);
+    await call.setReady(ctx, {code: code!, ready: true});
+    clock += BATTLE_PRESENCE_STALE_MS + 1;
+    await ctx.db.insert('userProfiles', {
+      userId: 'users:third',
+      displayName: 'Third',
+      bulbCount: 1,
+    });
+    as('users:third');
+    await expect(call.joinRoom(ctx, {code: code!})).resolves.toMatchObject({
+      ok: true,
+      role: 'guest',
+    });
+    // The host readied against someone else, so they confirm again.
+    expect(battle()).toMatchObject({
+      guestUserId: 'users:third',
+      hostReady: false,
+      guestReady: false,
+    });
+    as(GUEST);
+    await expect(call.getRoom(ctx, {code: code!})).resolves.toMatchObject({
+      myRole: null,
+      kicked: false,
+    });
+  });
+
+  it('lets a premium player without bulbs battle, but not an expired one', async () => {
+    await ctx.db.patch(profile(HOST)._id, {
+      bulbCount: 0,
+      isPremium: true,
+      premiumExpiration: clock + 60_000,
+    });
+    await openMatch();
+    expect(battle().status).toBe('playing');
+    expect(profile(HOST).bulbCount).toBe(0);
+
+    await ctx.db.patch(profile(HOST)._id, {premiumExpiration: clock - 1});
+    as(HOST);
+    await expect(call.createRoom(ctx, {})).resolves.toMatchObject({
+      reason: 'insufficient_bulbs',
+    });
+  });
+
+  it('closes rooms whose host never came back', async () => {
+    as(HOST);
+    const {code} = await call.createRoom(ctx, {});
+    clock += BATTLE_ROOM_IDLE_MS + 1;
     as(GUEST);
     await expect(call.joinRoom(ctx, {code: code!})).resolves.toEqual({
       ok: false,
@@ -717,6 +778,20 @@ describe('battle lobby', () => {
     expect(first).toMatchObject({ok: true});
     expect(second.code).toBe(first.code);
     expect(fake.table('battles')[0].rematchCode).toBe(first.code);
+  });
+
+  it('opens a new rematch when the host of the asked one is gone', async () => {
+    const code = await openMatch();
+    as(GUEST);
+    await call.leave(ctx, {code});
+    const first = await call.requestRematch(ctx, {code});
+    clock += BATTLE_PRESENCE_STALE_MS + 1;
+    // The player who opened it finds their own room again.
+    expect((await call.requestRematch(ctx, {code})).code).toBe(first.code);
+    as(HOST);
+    const second = await call.requestRematch(ctx, {code});
+    expect(second).toMatchObject({ok: true});
+    expect(second.code).not.toBe(first.code);
   });
 
   it('offers a new rematch after the asked one closed', async () => {

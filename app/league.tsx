@@ -13,6 +13,7 @@ import {withErrorBoundary} from '../src/hoc/withErrorBoundary';
 import {t} from '../src/STRINGS';
 import {useQuery} from 'convex/react';
 import {api} from '../convex/_generated/api';
+import {canPromote} from '../convex/league/logic';
 import CustomLoadingIndicator from '../src/uis/CustomLoadingIndicator';
 import {logScreenView} from '../src/utils/analytics';
 import {TIER_EMOJIS, TIER_COLORS} from '../src/utils/leagueTiers';
@@ -91,13 +92,16 @@ function LeaguePage(): JSX.Element {
     rank: myLeague.myRank,
     total: myLeague.totalMembers,
   });
-  const promoteZoneCount = Math.min(
-    myLeague.promoteThreshold,
-    myLeague.totalMembers,
-  );
-  const promoteZoneLabel = t('league.promoteZoneWithThreshold', {
-    count: promoteZoneCount,
-  });
+  // Master is the top league, so nobody moves up from it.
+  const promoteZoneCount = canPromote(myLeague.tier)
+    ? Math.min(myLeague.promoteThreshold, myLeague.totalMembers)
+    : 0;
+  const hasPromoteZone = promoteZoneCount > 0;
+  const promoteZoneLabel = hasPromoteZone
+    ? t('league.promoteZoneWithThreshold', {
+        count: promoteZoneCount,
+      })
+    : '';
   const demoteZoneStartRank = Math.max(
     myLeague.promoteThreshold,
     myLeague.demoteThreshold,
@@ -114,7 +118,7 @@ function LeaguePage(): JSX.Element {
     : '';
 
   const renderItem = ({item}: {item: LeagueMember}) => {
-    const isPromoteZone = item.rank <= myLeague.promoteThreshold;
+    const isPromoteZone = item.rank <= promoteZoneCount;
     const isDemoteZone = hasDemoteZone && item.rank > demoteZoneStartRank;
     const memberRankAccessibilityLabel = t('league.rankAccessibility', {
       rank: item.rank,
@@ -237,13 +241,15 @@ function LeaguePage(): JSX.Element {
           padding: 8px 16px;
         `}
       >
-        <Typography.Body3
-          style={css`
-            color: #22c55e;
-          `}
-        >
-          ↑ {promoteZoneLabel}
-        </Typography.Body3>
+        {hasPromoteZone ? (
+          <Typography.Body3
+            style={css`
+              color: #22c55e;
+            `}
+          >
+            ↑ {promoteZoneLabel}
+          </Typography.Body3>
+        ) : null}
         {hasDemoteZone ? (
           <Typography.Body3
             style={css`

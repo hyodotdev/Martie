@@ -248,6 +248,9 @@ export default function BattleLobby({
   const me = myRole === 'host' ? room.host : room.guest;
   const opponent = myRole === 'host' ? room.guest : room.host;
   const hasOpponent = room.guest !== null;
+  // Someone else may take the seat of a guest who is gone.
+  const isSeatOpen =
+    !room.guest || !presenceStatus(room.guest, now, offsetMs).online;
   const launching = room.launchAt !== null;
   // The countdown takes the whole screen; a profile peek would sit under it.
   const peekPlayer = peek && !launching ? room[peek.role] : null;
@@ -397,7 +400,7 @@ export default function BattleLobby({
       ) : null}
 
       {/* The room is 1:1, so inviting stops once the other seat is taken. */}
-      {myRole === 'host' && !hasOpponent ? (
+      {myRole === 'host' && isSeatOpen ? (
         <StickerButton
           text={t('battle.invite')}
           onPress={onShare}

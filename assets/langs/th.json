@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "เลเวลอัป! Lv.{{level}}",
     "quizPassPlaceholder": "ด้วยความแม่นยำมากกว่า 70% คุณสามารถเล่นระดับถัดไปได้!",
     "scoreBad": "ฝึกกันมากหน่อยไหม?",
     "scoreExcellent": "คุณฉลาดจริงๆ!",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "ยิ่งทำควิซมากเท่าไหร่ ยิ่งสะสมดัชนีความฉลาดได้มากเท่านั้น!\nเหลืออีก {{pointsNeeded}} คะแนนถึงระดับถัดไป",
+    "maxLevel": "คุณถึงระดับสูงสุดแล้ว เก่งมาก!",
     "userCleverLevel": "ดัชนีความฉลาดของ {userName}"
   },
   "quizResult": {

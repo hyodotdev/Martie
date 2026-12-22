@@ -2,6 +2,7 @@ import {
   BATTLE_BUZZ_GRACE_MS,
   BATTLE_CODE_LENGTH,
   BATTLE_PRESENCE_STALE_MS,
+  BATTLE_ROOM_IDLE_MS,
   addPoint,
   applyResult,
   checkJoin,
@@ -185,10 +186,22 @@ describe('checkJoin', () => {
     [{...open, status: 'closed' as const}, 'closed'],
     [{...open, status: 'finished' as const}, 'finished'],
     [{...open, status: 'playing' as const}, 'started'],
-    [{...open, guestUserId: 'x'}, 'full'],
-    [{...open, hostSeenAt: now - BATTLE_PRESENCE_STALE_MS - 1}, 'host_offline'],
+    [{...open, guestUserId: 'x', guestSeenAt: now}, 'full'],
+    [{...open, hostSeenAt: now - BATTLE_ROOM_IDLE_MS - 1}, 'host_offline'],
   ])('rejects %#', (battle, reason) => {
     expect(checkJoin(battle, 'g', 5, now)).toEqual({ok: false, reason});
+  });
+
+  it('waits for a host who stepped out to send the invite', () => {
+    const away = {...open, hostSeenAt: now - BATTLE_PRESENCE_STALE_MS - 1};
+    expect(checkJoin(away, 'g', 1, now)).toEqual({ok: true, role: 'guest'});
+  });
+
+  it('gives away the seat of a guest whose app is gone', () => {
+    const seenAt = now - BATTLE_PRESENCE_STALE_MS;
+    const taken = {...open, guestUserId: 'x', guestSeenAt: seenAt};
+    expect(checkJoin(taken, 'g', 1, now)).toMatchObject({reason: 'full'});
+    expect(checkJoin(taken, 'g', 1, now + 1)).toEqual({ok: true, role: 'guest'});
   });
 
   it('needs a bulb to stake', () => {

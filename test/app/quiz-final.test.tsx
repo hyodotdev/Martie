@@ -12,6 +12,8 @@ const mockLogEvent = jest.fn();
 const mockPlay = jest.fn();
 let mockIsPremium = false;
 let mockBulbCount = 2;
+let mockLevelResult: {newLevel: number; levelUp: boolean} | undefined;
+const mockMutation = jest.fn(() => Promise.resolve(mockLevelResult));
 let mockSearchParams = {
   hasPassed: 'true',
   lastQuizId: 'quiz-1',
@@ -142,7 +144,7 @@ jest.mock('convex/react', () => ({
   useConvexAuth: () => ({
     isAuthenticated: true,
   }),
-  useMutation: () => jest.fn(() => Promise.resolve()),
+  useMutation: () => mockMutation,
 }));
 
 jest.mock('../../src/hooks/useBulbManager', () => ({
@@ -205,6 +207,7 @@ jest.mock('../../src/STRINGS', () => ({
     if (key === 'common.numPoints') {
       return `${params?.points ?? 0}points`;
     }
+    if (key === 'quiz.levelUp') return `Level up! Lv.${params?.level}`;
 
     return strings[key] ?? key;
   },
@@ -239,6 +242,7 @@ describe('QuizFinal', () => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     mockBulbCount = 2;
+    mockLevelResult = undefined;
     mockSearchParams = {
       hasPassed: 'true',
       lastQuizId: 'quiz-1',
@@ -259,6 +263,19 @@ describe('QuizFinal', () => {
     global.requestAnimationFrame = originalRequestAnimationFrame;
     global.cancelAnimationFrame = originalCancelAnimationFrame;
     jest.useRealTimers();
+  });
+
+  it('celebrates a level up, and only a level up', async () => {
+    mockLevelResult = {newLevel: 3, levelUp: true};
+    const leveled = await render(<QuizFinal />);
+    await act(async () => {});
+    expect(leveled.getByText(/Level up! Lv\.3/)).toBeTruthy();
+    await leveled.unmount();
+
+    mockLevelResult = {newLevel: 3, levelUp: false};
+    const same = await render(<QuizFinal />);
+    await act(async () => {});
+    expect(same.queryByText(/Level up!/)).toBeNull();
   });
 
   it('spends a bulb once when play next level is pressed rapidly', async () => {

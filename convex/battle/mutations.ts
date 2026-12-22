@@ -8,8 +8,8 @@ import {
   BATTLE_JUDGE_MS,
   BATTLE_LAUNCH_MS,
   BATTLE_MAX_ROOMS_PER_DAY,
-  BATTLE_PRESENCE_STALE_MS,
   BATTLE_REVEAL_MS,
+  BATTLE_ROOM_IDLE_MS,
   BATTLE_SECOND_CHANCE_MS,
   BATTLE_STAKE_BULBS,
   addPoint,
@@ -30,6 +30,7 @@ import {
   getBattleByCode,
   getProfile,
   getRound,
+  stakeableBulbs,
   startMatch,
   startRound,
 } from './helpers';
@@ -98,7 +99,7 @@ async function createRoomFor(
   if (!userId) return {ok: false, reason: 'not_authenticated'};
   const profile = await getProfile(ctx, userId);
   if (!profile) return {ok: false, reason: 'no_profile'};
-  if ((profile.bulbCount ?? 0) < BATTLE_STAKE_BULBS) {
+  if (stakeableBulbs(profile) < BATTLE_STAKE_BULBS) {
     return {ok: false, reason: 'insufficient_bulbs'};
   }
 
@@ -144,8 +145,13 @@ export const requestRematch = mutation({
     }
     if (battle.rematchCode) {
       const rematch = await getBattleByCode(ctx, battle.rematchCode);
-      if (rematch?.status === 'waiting') {
-        return {ok: true, code: rematch.code, serverNow: Date.now()};
+      const now = Date.now();
+      // Do not send the player to a room whose host already left the app.
+      if (
+        rematch?.status === 'waiting' &&
+        (rematch.hostUserId === userId || isPresent(rematch.hostSeenAt, now))
+      ) {
+        return {ok: true, code: rematch.code, serverNow: now};
       }
     }
     const result = await createRoomFor(ctx, userId);
@@ -177,7 +183,7 @@ export const joinRoom = mutation({
 
     const now = Date.now();
     const battle = await getBattleByCode(ctx, normalized);
-    const check = checkJoin(battle, userId, profile.bulbCount ?? 0, now);
+    const check = checkJoin(battle, userId, stakeableBulbs(profile), now);
     if (!check.ok || !battle) {
       return {ok: false, reason: check.ok ? 'not_found' : check.reason};
     }
@@ -191,6 +197,7 @@ export const joinRoom = mutation({
               guestUserId: userId,
               guestSeenAt: now,
               guestReady: false,
+              hostReady: false,
               launchAt: undefined,
             },
       );
@@ -280,13 +287,13 @@ async function checkLaunch(
     return {ok: false, role: 'guest', problem: 'offline'};
   }
   const hostProfile = await getProfile(ctx, battle.hostUserId);
-  if (!hostProfile || (hostProfile.bulbCount ?? 0) < BATTLE_STAKE_BULBS) {
+  if (!hostProfile || stakeableBulbs(hostProfile) < BATTLE_STAKE_BULBS) {
     return {ok: false, role: 'host', problem: 'bulbs'};
   }
   const guestProfile = battle.guestUserId
     ? await getProfile(ctx, battle.guestUserId)
     : null;
-  if (!guestProfile || (guestProfile.bulbCount ?? 0) < BATTLE_STAKE_BULBS) {
+  if (!guestProfile || stakeableBulbs(guestProfile) < BATTLE_STAKE_BULBS) {
     return {ok: false, role: 'guest', problem: 'bulbs'};
   }
   return {ok: true, hostProfile, guestProfile};
@@ -536,11 +543,11 @@ export const advance = internalMutation({
   },
 });
 
-/** Closes lobbies whose host stopped sending heartbeats (app killed). */
+/** Closes lobbies whose host has been away too long (app killed). */
 export const sweepStaleRooms = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const cutoff = Date.now() - BATTLE_PRESENCE_STALE_MS;
+    const cutoff = Date.now() - BATTLE_ROOM_IDLE_MS;
     const stale = await ctx.db
       .query('battles')
       .withIndex('by_status_and_host_seen', (q) =>

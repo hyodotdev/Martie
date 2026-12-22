@@ -1,6 +1,7 @@
 import {internal} from '../_generated/api';
 import type {Doc, Id} from '../_generated/dataModel';
 import type {MutationCtx, QueryCtx} from '../_generated/server';
+import {isPremiumActive} from '../utils/premium';
 import {
   BATTLE_BUZZ_GRACE_MS,
   BATTLE_COUNTDOWN_MS,
@@ -30,6 +31,12 @@ export async function getProfile(
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .first();
   return profile && !profile.deletedAt ? profile : null;
+}
+
+/** Bulbs a player can stake. Premium bulbs never run out. */
+export function stakeableBulbs(profile: Doc<'userProfiles'>): number {
+  const bulbs = profile.bulbCount ?? 0;
+  return isPremiumActive(profile) ? Math.max(bulbs, BATTLE_STAKE_BULBS) : bulbs;
 }
 
 export async function getBattleByCode(

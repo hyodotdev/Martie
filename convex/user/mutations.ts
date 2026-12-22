@@ -6,29 +6,9 @@ import {v4 as uuidv4} from 'uuid';
 import type {Doc, Id} from '../_generated/dataModel';
 import {isLevelPlayGrantMode} from '../utils/levelPlay';
 import {isAdMobGrantMode} from '../utils/admob';
-
-//* 아래 함수는 서버랑 클라이언트 각각 중복으로 구현되어 있습니다.
-// Generate level thresholds with exponential growth
-// Starting with 100, with differences of 200, 400, 800, 1600, etc.
-const generateLevelThresholds = (maxLevel: number = 10): number[] => {
-  const thresholds: number[] = [];
-  let currentThreshold = 100; // First threshold (Level 1 -> 2)
-  let currentDifference = 200; // Initial difference for next level
-
-  thresholds.push(currentThreshold);
-
-  for (let i = 1; i < maxLevel - 1; i++) {
-    currentThreshold += currentDifference;
-    thresholds.push(currentThreshold);
-    currentDifference *= 2; // Double the difference for next level
-  }
-
-  return thresholds;
-};
-
-// Level threshold points with exponential growth
-const LEVEL_THRESHOLDS = generateLevelThresholds();
-// [100, 300, 700, 1500, 3100, 6300, 12700, 25500, 51100]
+import {isPremiumActive} from '../utils/premium';
+import {addLeagueXp} from '../league/helpers';
+import {levelForPoints} from './levels';
 
 function normalizeProfileEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -283,18 +263,7 @@ export const updateUserLevel = mutation({
     const newTotalPoints = currentTotalPoints + sessionPoints;
     const currentLevel = userProfile.level ?? 1;
 
-    // 각 레벨업에 필요한 누적 포인트 - 생성된 레벨 임계값 사용
-    const levelThresholds = LEVEL_THRESHOLDS;
-
-    // 새로운 레벨 계산
-    let newLevel = currentLevel;
-    for (let i = 0; i < levelThresholds.length; i++) {
-      if (newTotalPoints >= levelThresholds[i]) {
-        newLevel = i + 2; // i는 0부터 시작하므로 +2
-      } else {
-        break;
-      }
-    }
+    const newLevel = Math.max(currentLevel, levelForPoints(newTotalPoints));
 
     // 업데이트
     await ctx.db.patch(userProfile._id, {
@@ -305,29 +274,7 @@ export const updateUserLevel = mutation({
 
     // 레벨업 시 리그 XP +15
     const didLevelUp = newLevel > currentLevel;
-    if (didLevelUp) {
-      const league = await ctx.db
-        .query('leagues')
-        .withIndex('by_userId', (q: any) => q.eq('userId', userId))
-        .first();
-
-      if (league) {
-        const now = new Date();
-        const day = now.getUTCDay();
-        const diff = day === 0 ? -6 : 1 - day;
-        const monday = new Date(now);
-        monday.setUTCDate(now.getUTCDate() + diff);
-        const weekStart = monday.toISOString().split('T')[0];
-
-        if (league.weekStart !== weekStart) {
-          await ctx.db.patch(league._id, {weeklyXp: 15, weekStart});
-        } else {
-          await ctx.db.patch(league._id, {
-            weeklyXp: league.weeklyXp + 15,
-          });
-        }
-      }
-    }
+    if (didLevelUp) await addLeagueXp(ctx, userId, LEVEL_UP_XP);
 
     return {
       newLevel: newLevel,
@@ -358,6 +305,7 @@ export const updateLastUserCursor = mutation({
 const MAX_BULB_COUNT = 9999;
 const MAX_GUEST_BULB_SYNC = 300;
 const QUIZ_SESSION_LIMIT = 10;
+const LEVEL_UP_XP = 15;
 const DAILY_CHECK_IN_BULBS = 3;
 const RECHARGE_BULBS = 2;
 // Free recharges (no ad available, no ad consent, web) per UTC day. Verified
@@ -368,10 +316,6 @@ const toNonNegativeInt = (value: number): number =>
   Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 
 const utcDay = (): string => new Date().toISOString().slice(0, 10);
-
-const isPremiumActive = (profile: Doc<'userProfiles'>): boolean =>
-  !!profile.isPremium &&
-  (!profile.premiumExpiration || profile.premiumExpiration > Date.now());
 
 // Clients can only spend bulbs or lower their balance. Every grant goes
 // through a server-side rule (check-in, recharge, verified purchase).

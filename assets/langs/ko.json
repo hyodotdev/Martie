@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "출제: {{name}}",
+    "levelUp": "레벨 업! Lv.{{level}}",
     "quizPassPlaceholder": "정답률 70%가 넘으면 다음 레벨을 플레이할 수 있어요!",
     "scoreBad": "좀 더 노력해볼까요?",
     "scoreExcellent": "정말 똑똑하시군요?",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "퀴즈를 많이풀수록 똑똑 지수가 쌓여요!\n다음 레벨까지 {{pointsNeeded}}포인트 남음",
+    "maxLevel": "최고 레벨에 도달했어요! 정말 똑똑하시네요.",
     "userCleverLevel": "{{userName}}님의 똑똑 지수"
   },
   "quizResult": {

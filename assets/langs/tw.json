@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "升級了！Lv.{{level}}",
     "quizPassPlaceholder": "正確率超過70%就可以遊玩下一關！",
     "scoreBad": "再努力一點好嗎？",
     "scoreExcellent": "真的很聰明呢！",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "解答越多測驗聰明指數就越高！\n距離下一級還需要{{pointsNeeded}}分",
+    "maxLevel": "你已達到最高等級，太厲害了！",
     "userCleverLevel": "{{userName}}的聰明指數"
   },
   "quizResult": {

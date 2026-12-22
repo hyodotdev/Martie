@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "Level aufgestiegen! Lv.{{level}}",
     "quizPassPlaceholder": "Mit einer Richtigkeit von über 70% können Sie das nächste Level spielen!",
     "scoreBad": "Sollen wir etwas mehr üben?",
     "scoreExcellent": "Sie sind wirklich klug!",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "Je mehr Quizze Sie lösen, desto mehr Intelligenz-Index sammeln Sie!\nNoch {{pointsNeeded}} Punkte bis zum nächsten Level",
+    "maxLevel": "Sie haben das höchste Level erreicht. Großartig!",
     "userCleverLevel": "{userName}s Intelligenz-Index"
   },
   "quizResult": {

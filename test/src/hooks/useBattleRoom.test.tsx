@@ -98,6 +98,17 @@ describe('useBattleRoom', () => {
     expect(mockHeartbeat).not.toHaveBeenCalled();
   });
 
+  it('does not count as seated in another room before joining it', async () => {
+    const {result, rerender} = await renderHook(
+      ({code}: {code: string}) => useBattleRoom(code),
+      {initialProps: {code: 'abcd2345'}},
+    );
+    await waitFor(() => expect(result.current.hasJoined).toBe(true));
+    mockJoin.mockReturnValue(new Promise(() => {}));
+    await rerender({code: 'wxyz2345'});
+    expect(result.current.hasJoined).toBe(false);
+  });
+
   it('leave calls the server', async () => {
     const {result} = await renderHook(() => useBattleRoom('abcd2345'));
     await act(async () => {

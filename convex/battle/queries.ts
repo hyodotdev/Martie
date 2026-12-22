@@ -28,6 +28,9 @@ const quizLanguageValidator = v.union(
   v.literal('ja'),
 );
 
+// Shown for a player who deleted their account, as the ranking screen does.
+const DELETED_PLAYER_NAME = '-';
+
 type BattlePlayerView = {
   displayName: string;
   avatarUrl: string | null;
@@ -63,7 +66,7 @@ async function playerView(
   if (!userId) return null;
   const profile = await getProfile(ctx, userId);
   return {
-    displayName: profile?.displayName ?? '',
+    displayName: profile?.displayName ?? DELETED_PLAYER_NAME,
     avatarUrl: await avatarUrlOf(ctx, profile),
     ready,
     seenAt,
@@ -243,7 +246,7 @@ export const listMyBattles = query({
           result: player.result ?? null,
           myScore: player.myScore ?? 0,
           opponentScore: player.opponentScore ?? 0,
-          opponentName: opponent?.displayName ?? '',
+          opponentName: opponent?.displayName ?? DELETED_PLAYER_NAME,
         };
       }),
     );
@@ -279,7 +282,7 @@ export const listMyRivals = query({
         const profile = await getProfile(ctx, rival.opponentUserId);
         return {
           _id: rival._id,
-          opponentName: profile?.displayName ?? '',
+          opponentName: profile?.displayName ?? DELETED_PLAYER_NAME,
           avatarUrl: await avatarUrlOf(ctx, profile),
           ...toRecord(rival),
           lastPlayedAt: rival.lastPlayedAt,

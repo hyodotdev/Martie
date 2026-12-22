@@ -8,6 +8,9 @@ import {mutation} from '../_generated/server';
 import {getAuthUserId} from '../utils/auth';
 import {enqueueForReview} from '../reviewQueue/helpers';
 import {awardFeather} from '../feather/helpers';
+import {addLeagueXp} from '../league/helpers';
+
+const XP_PER_CORRECT_ANSWER = 5;
 
 export const saveQuizResult = mutation({
   args: {
@@ -34,12 +37,11 @@ export const saveQuizResult = mutation({
         selectedOptionIndex,
       );
 
+    const today = new Date().toISOString().slice(0, 10);
     const recentToday = await ctx.db
       .query('quizResults')
       .withIndex('by_user_and_date', (q) =>
-        q
-          .eq('userId', userId)
-          .gte('createdAt', new Date().toISOString().slice(0, 10)),
+        q.eq('userId', userId).gte('createdAt', today),
       )
       .take(MAX_QUIZ_RESULTS_PER_DAY);
     if (recentToday.length >= MAX_QUIZ_RESULTS_PER_DAY) {
@@ -48,6 +50,23 @@ export const saveQuizResult = mutation({
 
     const category = await ctx.db.get(quiz.categoryId);
     if (!category) throw new Error('Category not found');
+
+    // Replaying a set gives the same questions again. Each one adds to the
+    // ranking and the league once a day, or replays would farm both.
+    const isRepeatCorrect =
+      isCorrect &&
+      (await ctx.db
+        .query('quizResults')
+        .withIndex('by_user_and_quiz', (q) =>
+          q.eq('userId', userId).eq('quizId', quiz._id),
+        )
+        .filter((q) =>
+          q.and(
+            q.eq(q.field('isCorrect'), true),
+            q.gte(q.field('createdAt'), today),
+          ),
+        )
+        .first()) !== null;
 
     // Save quiz result
     const resultId = await ctx.db.insert('quizResults', {
@@ -115,7 +134,9 @@ export const saveQuizResult = mutation({
     const newTotalAttempts = (existingRank?.totalAttempts ?? 0) + 1;
     const accuracy = (newCorrectCount / newTotalAttempts) * 100;
 
-    if (existingRank) {
+    if (isRepeatCorrect) {
+      // Already counted today.
+    } else if (existingRank) {
       await ctx.db.patch(existingRank._id, {
         correctCount: newCorrectCount,
         totalAttempts: newTotalAttempts,
@@ -138,28 +159,8 @@ export const saveQuizResult = mutation({
     }
 
     // 리그 XP 업데이트 (일반 퀴즈: 정답당 5 XP)
-    if (isCorrect) {
-      const league = await ctx.db
-        .query('leagues')
-        .withIndex('by_userId', (q) => q.eq('userId', userId))
-        .first();
-
-      if (league) {
-        const now = new Date();
-        const day = now.getUTCDay();
-        const diff = day === 0 ? -6 : 1 - day;
-        const monday = new Date(now);
-        monday.setUTCDate(now.getUTCDate() + diff);
-        const weekStart = monday.toISOString().split('T')[0];
-
-        if (league.weekStart !== weekStart) {
-          await ctx.db.patch(league._id, {weeklyXp: 5, weekStart});
-        } else {
-          await ctx.db.patch(league._id, {
-            weeklyXp: league.weeklyXp + 5,
-          });
-        }
-      }
+    if (isCorrect && !isRepeatCorrect) {
+      await addLeagueXp(ctx, userId, XP_PER_CORRECT_ANSWER);
     }
 
     return resultId;

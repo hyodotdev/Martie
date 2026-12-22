@@ -3,6 +3,7 @@ import {internalMutation, mutation} from '../_generated/server';
 import {getAuthUserId} from '../utils/auth';
 import {enqueueForReview} from '../reviewQueue/helpers';
 import {awardFeather} from '../feather/helpers';
+import {addLeagueXp} from '../league/helpers';
 import {
   isWithinDailyGrace,
   streakDayBefore,
@@ -390,33 +391,9 @@ export const completeDailyChallenge = mutation({
       });
     }
 
-    // 리그 XP 업데이트 (weekStart 검증)
+    // 리그 XP 업데이트
     const xpEarned = correctCount * 10 + (correctCount === 5 ? 20 : 0);
-
-    const league = await ctx.db
-      .query('leagues')
-      .withIndex('by_userId', (q) => q.eq('userId', userId))
-      .first();
-
-    if (league) {
-      const now = new Date();
-      const day = now.getUTCDay();
-      const diff = day === 0 ? -6 : 1 - day;
-      const monday = new Date(now);
-      monday.setUTCDate(now.getUTCDate() + diff);
-      const currentWeekStart = monday.toISOString().split('T')[0];
-
-      if (league.weekStart !== currentWeekStart) {
-        await ctx.db.patch(league._id, {
-          weeklyXp: xpEarned,
-          weekStart: currentWeekStart,
-        });
-      } else {
-        await ctx.db.patch(league._id, {
-          weeklyXp: league.weeklyXp + xpEarned,
-        });
-      }
-    }
+    await addLeagueXp(ctx, userId, xpEarned);
 
     return {
       correctCount,

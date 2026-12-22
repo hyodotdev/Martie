@@ -2,30 +2,11 @@
  * 리그 시스템 로직 유닛 테스트
  */
 
-const LEAGUE_TIERS = ['bronze', 'silver', 'gold', 'diamond', 'master'] as const;
-const PROMOTE_COUNT = 5;
-const DEMOTE_COUNT = 5;
-
-function getWeekStart(date: Date = new Date()): string {
-  const day = date.getUTCDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const monday = new Date(date);
-  monday.setUTCDate(date.getUTCDate() + diff);
-  return monday.toISOString().split('T')[0];
-}
-
-function generateBotXp(groupId: string, botIndex: number): number {
-  let hash = 0;
-  const seed = `${groupId}_bot_${botIndex}_xp`;
-  for (let i = 0; i < seed.length; i++) {
-    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
-  }
-  const raw = Math.abs(hash) % 1000;
-  if (raw < 300) return Math.abs(hash >> 3) % 20;
-  if (raw < 700) return 20 + (Math.abs(hash >> 5) % 60);
-  if (raw < 900) return 80 + (Math.abs(hash >> 7) % 50);
-  return 130 + (Math.abs(hash >> 9) % 70);
-}
+import {
+  generateBotXp,
+  getWeekStart,
+  nextTier,
+} from '../../convex/league/logic';
 
 function calculateDailyXp(correctCount: number, totalQuestions: number): number {
   return correctCount * 10 + (correctCount === totalQuestions ? 20 : 0);
@@ -33,17 +14,6 @@ function calculateDailyXp(correctCount: number, totalQuestions: number): number 
 
 function calculateQuizXp(isCorrect: boolean): number {
   return isCorrect ? 5 : 0;
-}
-
-function getPromotionStatus(
-  rank: number,
-  totalMembers: number,
-  tier: string,
-): 'promote' | 'demote' | 'stay' {
-  const tierIndex = LEAGUE_TIERS.indexOf(tier as (typeof LEAGUE_TIERS)[number]);
-  if (rank <= PROMOTE_COUNT && tierIndex < LEAGUE_TIERS.length - 1) return 'promote';
-  if (rank > totalMembers - DEMOTE_COUNT && tierIndex > 0 && totalMembers > DEMOTE_COUNT) return 'demote';
-  return 'stay';
 }
 
 describe('리그 로직', () => {
@@ -130,33 +100,32 @@ describe('리그 로직', () => {
     });
   });
 
-  describe('승격/강등 판정 (getPromotionStatus)', () => {
+  describe('승격/강등 판정 (nextTier)', () => {
     it('상위 5위 이내면 승격한다', () => {
-      expect(getPromotionStatus(1, 30, 'bronze')).toBe('promote');
-      expect(getPromotionStatus(5, 30, 'bronze')).toBe('promote');
+      expect(nextTier('bronze', {rank: 1, weeklyXp: 10}, 30)).toBe('silver');
+      expect(nextTier('bronze', {rank: 5, weeklyXp: 10}, 30)).toBe('silver');
     });
 
     it('마스터 리그에서는 승격하지 않는다', () => {
-      expect(getPromotionStatus(1, 30, 'master')).toBe('stay');
+      expect(nextTier('master', {rank: 1, weeklyXp: 10}, 30)).toBe('master');
     });
 
     it('하위 5위 이내면 강등한다', () => {
-      expect(getPromotionStatus(26, 30, 'silver')).toBe('demote');
-      expect(getPromotionStatus(30, 30, 'silver')).toBe('demote');
+      expect(nextTier('silver', {rank: 26, weeklyXp: 10}, 30)).toBe('bronze');
+      expect(nextTier('silver', {rank: 30, weeklyXp: 10}, 30)).toBe('bronze');
     });
 
     it('브론즈 리그에서는 강등하지 않는다', () => {
-      expect(getPromotionStatus(30, 30, 'bronze')).toBe('stay');
+      expect(nextTier('bronze', {rank: 30, weeklyXp: 10}, 30)).toBe('bronze');
     });
 
     it('중간 순위면 유지한다', () => {
-      expect(getPromotionStatus(10, 30, 'gold')).toBe('stay');
-      expect(getPromotionStatus(15, 30, 'gold')).toBe('stay');
+      expect(nextTier('gold', {rank: 10, weeklyXp: 10}, 30)).toBe('gold');
+      expect(nextTier('gold', {rank: 15, weeklyXp: 10}, 30)).toBe('gold');
     });
 
-    it('5명 이하 그룹에서 상위 5위면 승격한다', () => {
-      expect(getPromotionStatus(5, 5, 'silver')).toBe('promote');
-      expect(getPromotionStatus(3, 3, 'silver')).toBe('promote');
+    it('한 문제도 안 맞힌 주에는 상위 5위여도 승격하지 않는다', () => {
+      expect(nextTier('silver', {rank: 1, weeklyXp: 0}, 30)).toBe('silver');
     });
   });
 });

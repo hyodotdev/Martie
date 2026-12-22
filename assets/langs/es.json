@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "¡Subiste de nivel! Lv.{{level}}",
     "quizPassPlaceholder": "¡Con una precisión superior al 70% puedes jugar el siguiente nivel!",
     "scoreBad": "¿Deberíamos practicar un poco más?",
     "scoreExcellent": "¡Realmente eres inteligente!",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "¡Mientras más cuestionarios resuelvas, más índice de inteligencia acumulas!\n{{pointsNeeded}} puntos restantes para el siguiente nivel",
+    "maxLevel": "¡Has alcanzado el nivel máximo! ¡Brillante!",
     "userCleverLevel": "Índice de inteligencia de {userName}"
   },
   "quizResult": {

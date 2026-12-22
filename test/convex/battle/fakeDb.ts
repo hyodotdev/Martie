@@ -32,6 +32,8 @@ type FilterBuilder = {
   field: (name: string) => (row: Row) => unknown;
   eq: (a: Operand, b: Operand) => (row: Row) => boolean;
   neq: (a: Operand, b: Operand) => (row: Row) => boolean;
+  gte: (a: Operand, b: Operand) => (row: Row) => boolean;
+  or: (...parts: ((row: Row) => boolean)[]) => (row: Row) => boolean;
   and: (...parts: ((row: Row) => boolean)[]) => (row: Row) => boolean;
 };
 
@@ -42,6 +44,11 @@ const filterBuilder: FilterBuilder = {
   field: (name) => (row) => row[name],
   eq: (a, b) => (row) => valueOf(a, row) === valueOf(b, row),
   neq: (a, b) => (row) => valueOf(a, row) !== valueOf(b, row),
+  gte: (a, b) => (row) => compare(valueOf(a, row), valueOf(b, row)) >= 0,
+  or:
+    (...parts) =>
+    (row) =>
+      parts.some((part) => part(row)),
   and:
     (...parts) =>
     (row) =>
@@ -131,6 +138,7 @@ export function createFakeCtx() {
   const ctx = {
     db,
     scheduler: {
+      runAfter: jest.fn(async () => undefined),
       runAt: jest.fn(async (runAt: number, _ref: unknown, args: Record<string, unknown>) => {
         scheduled.push({runAt, args});
       }),

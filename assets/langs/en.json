@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "Level up! Lv.{{level}}",
     "quizPassPlaceholder": "You can play the next level if you get over 70% correct!",
     "scoreBad": "Would you like to try harder?",
     "scoreExcellent": "You're really smart!",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "The more quizzes you solve, the smarter you get!\n{{pointsNeeded}} points until the next level",
+    "maxLevel": "You've reached the top level. Brilliant!",
     "userCleverLevel": "{{userName}}'s Clever Index"
   },
   "quizResult": {

@@ -563,6 +563,7 @@
   },
   "quiz": {
     "createdBy": "出題: {{name}}",
+    "levelUp": "レベルアップ！Lv.{{level}}",
     "quizPassPlaceholder": "正解率70%を超えると次のレベルをプレイできます！",
     "scoreBad": "もう少し頑張ってみましょうか？",
     "scoreExcellent": "本当に賢いですね！",
@@ -570,6 +571,7 @@
   },
   "quizLevel": {
     "levelDescription": "クイズをたくさん解くほど賢さ指数がたまります！\n次のレベルまで{{pointsNeeded}}ポイント残っています",
+    "maxLevel": "最高レベルに到達しました！すばらしいです。",
     "userCleverLevel": "{{userName}}さんの賢さ指数"
   },
   "quizResult": {

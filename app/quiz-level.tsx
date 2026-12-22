@@ -15,67 +15,8 @@ import {IC_MARTIE_SMILE} from '../src/icons';
 import ProgressBar from '../src/uis/ProgressBar';
 import {useQuery} from 'convex/react';
 import {api} from '../convex/_generated/api';
+import {levelProgress} from '../convex/user/levels';
 import {GestureHandlerButton} from '../src/uis/GestureHandlerButton';
-
-// Generate level thresholds with exponential growth
-const generateLevelThresholds = (maxLevel: number = 10): number[] => {
-  const thresholds: number[] = [];
-  let currentThreshold = 100;
-  let currentDifference = 200;
-
-  thresholds.push(currentThreshold);
-
-  for (let i = 1; i < maxLevel - 1; i++) {
-    currentThreshold += currentDifference;
-    thresholds.push(currentThreshold);
-    currentDifference *= 2;
-  }
-
-  return thresholds;
-};
-
-const LEVEL_THRESHOLDS = generateLevelThresholds();
-
-// Helper function to calculate level progress
-const calculateLevelProgress = (
-  level: number,
-  totalPoints: number,
-): {
-  progress: number;
-  currentLevelPoints: number;
-  nextLevelPoints: number;
-  pointsNeeded: number;
-} => {
-  const currentLevel = level || 1;
-  const currentPoints = totalPoints || 0;
-
-  if (currentLevel >= LEVEL_THRESHOLDS.length + 1) {
-    return {
-      progress: 100,
-      currentLevelPoints: currentPoints,
-      nextLevelPoints: currentPoints,
-      pointsNeeded: 0,
-    };
-  }
-
-  const previousLevelThreshold =
-    currentLevel > 1 ? LEVEL_THRESHOLDS[currentLevel - 2] : 0;
-  const nextLevelThreshold = LEVEL_THRESHOLDS[currentLevel - 1];
-  const pointsForCurrentLevel = nextLevelThreshold - previousLevelThreshold;
-  const pointsEarnedInCurrentLevel = currentPoints - previousLevelThreshold;
-  const pointsNeeded = nextLevelThreshold - currentPoints;
-  const progress = Math.min(
-    100,
-    Math.max(0, (pointsEarnedInCurrentLevel / pointsForCurrentLevel) * 100),
-  );
-
-  return {
-    progress,
-    currentLevelPoints: pointsEarnedInCurrentLevel,
-    nextLevelPoints: pointsForCurrentLevel,
-    pointsNeeded,
-  };
-};
 
 function QuizLevel(): JSX.Element {
   const contentRef = useRef<ViewInstance>(null);
@@ -85,10 +26,7 @@ function QuizLevel(): JSX.Element {
   const userName = currentUser?.displayName || '';
   const userLevel = currentUser?.level || 1;
   const userPoints = currentUser?.totalPoints || 0;
-  const {progress, pointsNeeded} = calculateLevelProgress(
-    userLevel,
-    userPoints,
-  );
+  const {progress, pointsNeeded} = levelProgress(userLevel, userPoints);
 
   // Interstitial ad removed for this screen
 
@@ -181,13 +119,15 @@ function QuizLevel(): JSX.Element {
               `}
             >
               <Typography.Heading3>Lv.{userLevel}</Typography.Heading3>
-              <Typography.Body1
-                style={css`
-                  color: ${theme.text.disabled};
-                `}
-              >
-                Lv.{userLevel + 1}
-              </Typography.Body1>
+              {pointsNeeded === null ? null : (
+                <Typography.Body1
+                  style={css`
+                    color: ${theme.text.disabled};
+                  `}
+                >
+                  Lv.{userLevel + 1}
+                </Typography.Body1>
+              )}
             </View>
             <View
               style={css`
@@ -204,7 +144,9 @@ function QuizLevel(): JSX.Element {
               padding: 0 48px;
             `}
           >
-            {t('quizLevel.levelDescription', {pointsNeeded})}
+            {pointsNeeded === null
+              ? t('quizLevel.maxLevel')
+              : t('quizLevel.levelDescription', {pointsNeeded})}
           </Typography.Body3>
         </>
       </Content>
