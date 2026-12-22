@@ -6,6 +6,7 @@ import {processingPurchases} from '../../src/hooks/useStorePurchaseRecovery';
 import PurchaseWrapper from '../../app/purchase';
 import {
   BULB_PACK_SKUS,
+  CERTIFIED_BADGE_SKU,
   getPurchaseRecordTransactionId,
   PREMIUM_SUBSCRIPTION_IDS,
 } from '../../src/utils/iapEntitlements';
@@ -175,7 +176,11 @@ jest.mock('../../src/components/payment/AlternativeBillingSheet', () => {
   };
 });
 
-type ScreenProps = {onBuyBulbs: (productId: string) => Promise<void>};
+type ScreenProps = {
+  badgeOwned: boolean;
+  onBuyBulbs: (productId: string) => Promise<void>;
+  onBuyCertifiedBadge: () => Promise<void>;
+};
 type ChooserProps = {
   visible: boolean;
   onSelect: (provider: 'toss' | 'naver') => void;
@@ -788,5 +793,39 @@ describe('Amazon buyer records', () => {
     mockIsAuthenticated = false;
     await act(async () => renderer.update(<PurchaseWrapper />));
     expect(getAmazonBuyers(sku)).toEqual(['user-a']);
+  });
+
+  it('lets a recorded buyer tap a badge Amazon already lists', async () => {
+    const badge = {...receipt, productId: CERTIFIED_BADGE_SKU};
+    addAmazonBuyer(CERTIFIED_BADGE_SKU, 'user-b');
+    addAmazonBuyer(CERTIFIED_BADGE_SKU, 'user-a');
+    mockAvailablePurchases = [badge];
+    await act(async () => renderer.update(<PurchaseWrapper />));
+    expect(screen().badgeOwned).toBe(false);
+
+    jest.mocked(getAvailablePurchases).mockResolvedValue([badge]);
+    mockAmazonVerify.mockResolvedValue({bulbsGranted: 0});
+    await act(async () => screen().onBuyCertifiedBadge());
+    await act(async () => {
+      await mockOptions.onPurchaseError?.({
+        name: 'PurchaseError',
+        code: ErrorCode.AlreadyOwned,
+        message: ErrorCode.AlreadyOwned,
+        productId: CERTIFIED_BADGE_SKU,
+      });
+    });
+    mockAvailablePurchases = [];
+    expect(mockAmazonVerify).toHaveBeenCalledTimes(1);
+    expect(getAmazonBuyers(CERTIFIED_BADGE_SKU)).toEqual([]);
+    expect(screen().badgeOwned).toBe(true);
+  });
+
+  it('keeps the badge owned when only another account has it open', async () => {
+    addAmazonBuyer(CERTIFIED_BADGE_SKU, 'user-b');
+    mockAvailablePurchases = [{...receipt, productId: CERTIFIED_BADGE_SKU}];
+    await act(async () => renderer.update(<PurchaseWrapper />));
+    mockAvailablePurchases = [];
+    clearAmazonBuyers(CERTIFIED_BADGE_SKU);
+    expect(screen().badgeOwned).toBe(true);
   });
 });
