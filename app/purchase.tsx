@@ -2016,11 +2016,16 @@ function PurchaseWrapper() {
         (Platform.OS === 'ios' ||
           isGooglePurchase(purchase) ||
           isAmazonPurchase(purchase)) &&
-        [...bulbPackSkus, CERTIFIED_BADGE_SKU].includes(purchase.productId) &&
-        !handledPurchaseTransactionIds.current.has(
-          getPurchaseRecordTransactionId(purchase),
-        )
+        [...bulbPackSkus, CERTIFIED_BADGE_SKU].includes(purchase.productId)
       ) {
+        try {
+          const transactionId = getPurchaseRecordTransactionId(purchase);
+          if (handledPurchaseTransactionIds.current.has(transactionId))
+            continue;
+        } catch {
+          // Without an id it cannot be verified; go on with the others.
+          continue;
+        }
         void recoverStorePurchase(purchase).catch(() => undefined);
       }
     }

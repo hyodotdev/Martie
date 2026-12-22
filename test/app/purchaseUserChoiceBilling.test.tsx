@@ -26,6 +26,7 @@ const mockGrantBulbs = jest.fn();
 const mockShowSignIn = jest.fn();
 let mockIsAuthenticated = true;
 let mockAuthLoading = false;
+let mockAvailablePurchases: object[] = [];
 let mockUserId: string | undefined = 'user-a';
 let mockAlternativeBilling = true;
 let mockPaymentTestTools = false;
@@ -40,7 +41,7 @@ jest.mock('../../src/utils/iap', () => ({
       connected: true,
       products: [],
       subscriptions: [],
-      availablePurchases: [],
+      availablePurchases: mockAvailablePurchases,
       activeSubscriptions: [],
       requestPurchase: mockRequestPurchase,
       fetchProducts: mockFetchProducts,
@@ -657,4 +658,18 @@ it('frees the buy buttons when the recovery already holds the purchase', async (
   expect(mockVerify).not.toHaveBeenCalled();
   await act(async () => screen().onBuyBulbs(BULB_PACK_SKUS[0]));
   expect(mockRequestPurchase).toHaveBeenCalledTimes(2);
+});
+
+it('recovers the other purchases when one carries no transaction id', async () => {
+  mockAvailablePurchases = [
+    {productId: BULB_PACK_SKUS[1], store: 'google', purchaseState: 'purchased'},
+    googlePurchase,
+  ];
+  await act(async () => renderer.update(<PurchaseWrapper />));
+  mockAvailablePurchases = [];
+  expect(screen()).toBeDefined();
+  expect(mockVerify).toHaveBeenCalledTimes(1);
+  expect(mockVerify).toHaveBeenCalledWith(
+    expect.objectContaining({productId: googlePurchase.productId}),
+  );
 });
