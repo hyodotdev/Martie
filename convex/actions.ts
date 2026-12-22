@@ -17,10 +17,7 @@ export const sendInquiry = mutation({
       throw new Error('Inquiry message must be 1-2000 characters.');
     }
 
-    const user = await ctx.db
-      .query('users')
-      .filter((q) => q.eq(q.field('_id'), userId))
-      .first();
+    const user = await ctx.db.get(userId);
 
     if (!user?.email) {
       throw new Error('Failed to retrieve user email.');

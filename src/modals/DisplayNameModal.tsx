@@ -5,6 +5,9 @@ import {useDisplayNameModalStore} from '../stores/displayNameModalState';
 import {MAX_DISPLAY_NAME_LENGTH} from '../utils/constants';
 import {useMutation, useQuery} from 'convex/react';
 import {api} from '../../convex/_generated/api';
+import {ConvexError} from 'convex/values';
+import {toast} from '@backpackapp-io/react-native-toast';
+import {logError} from '../utils/error';
 import {withErrorBoundary} from '../hoc/withErrorBoundary';
 
 function DisplayNameModal(): JSX.Element {
@@ -28,6 +31,13 @@ function DisplayNameModal(): JSX.Element {
 
       // ✅ 성공하면 모달 닫기
       setVisible(false);
+    } catch (error) {
+      const isTaken =
+        error instanceof ConvexError && error.data === 'display_name_taken';
+      if (!isTaken) logError(error, 'update-display-name');
+      toast.error(
+        isTaken ? t('common.displayNameTaken') : t('error.message'),
+      );
     } finally {
       setLoading(false);
     }

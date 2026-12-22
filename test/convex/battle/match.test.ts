@@ -718,4 +718,22 @@ describe('battle lobby', () => {
     expect(second.code).toBe(first.code);
     expect(fake.table('battles')[0].rematchCode).toBe(first.code);
   });
+
+  it('offers a new rematch after the asked one closed', async () => {
+    const code = await openMatch();
+    as(GUEST);
+    await call.leave(ctx, {code});
+    const first = await call.requestRematch(ctx, {code});
+    as(HOST);
+    expect(await call.getRoom(ctx, {code})).toMatchObject({
+      rematchCode: first.code,
+    });
+    as(GUEST);
+    await call.leave(ctx, {code: first.code!});
+    as(HOST);
+    expect(await call.getRoom(ctx, {code})).toMatchObject({rematchCode: null});
+    await expect(call.requestRematch(ctx, {code})).resolves.toMatchObject({
+      ok: true,
+    });
+  });
 });

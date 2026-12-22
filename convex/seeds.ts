@@ -157,7 +157,7 @@ export const importAllQuizzes = internalAction({
     const allQuizKeys = basicQuizzes.map((quiz) => quiz.key);
     console.log(`👀 ${allQuizKeys.length}개의 퀴즈 키 중복 체크 중...`);
 
-    const existingQuizzes = await ctx.runQuery(api.quiz.queries.getByKeys, {
+    const existingQuizzes = await ctx.runQuery(internal.quiz.queries.getByKeys, {
       keys: allQuizKeys,
     });
 

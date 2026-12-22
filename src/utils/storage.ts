@@ -9,6 +9,7 @@ export const Storage = {
   BulbCount: 'BulbCount',
   LastQuizCursor: 'LastQuizCursor',
   LastCheckInDate: 'LastCheckInDate',
+  LastAccountCheckIn: 'LastAccountCheckIn',
   Volume: 'Volume',
   IsRewarded: 'IsRewarded',
   Locale: 'Locale',
@@ -44,4 +45,6 @@ export const Storage = {
   // The address and device secret of the sign-in link emailed last; the
   // link signs in only together with this secret.
   PendingSignInLink: 'PendingSignInLink',
+  // Which account started each Amazon purchase that is not finished yet
+  AmazonBuyers: 'AmazonBuyers',
 } as const;

@@ -24,80 +24,7 @@ export const listByCategory = internalQuery({
   },
 });
 
-// 카테고리별 평균 정답률 계산 (변경 없음)
-export const getCategoryStats = query({
-  args: {
-    categoryName: v.string(),
-  },
-  handler: async (ctx, {categoryName}) => {
-    const results = await ctx.db
-      .query('quizResults')
-      .filter((q) => q.eq(q.field('categoryName'), categoryName))
-      .collect();
-
-    if (results.length === 0) {
-      return {
-        averageScore: 0,
-        totalAttempts: 0,
-        correctAnswers: 0,
-      };
-    }
-
-    const correctAnswers = results.filter((r) => r.isCorrect).length;
-
-    return {
-      averageScore: (correctAnswers / results.length) * 100,
-      totalAttempts: results.length,
-      correctAnswers,
-    };
-  },
-});
-
-// 최근 N일간의 퀴즈 풀이 통계 (변경 없음)
-export const getRecentActivityStats = query({
-  args: {
-    days: v.number(),
-  },
-  handler: async (ctx, {days}) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return;
-
-    const now = new Date();
-    const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-    const startDateStr = startDate.toISOString();
-
-    const recentResults = await ctx.db
-      .query('quizResults')
-      .filter((q) =>
-        q.and(
-          q.eq(q.field('userId'), userId),
-          q.gte(q.field('createdAt'), startDateStr),
-        ),
-      )
-      .collect();
-
-    const dailyStats = recentResults.reduce(
-      (acc, result) => {
-        const day = result.createdAt.split('T')[0];
-        if (!acc[day]) {
-          acc[day] = {total: 0, correct: 0};
-        }
-        acc[day].total++;
-        if (result.isCorrect) acc[day].correct++;
-        return acc;
-      },
-      {} as Record<string, {total: number; correct: number}>,
-    );
-
-    return {
-      totalAttempts: recentResults.length,
-      correctAnswers: recentResults.filter((r) => r.isCorrect).length,
-      dailyStats,
-    };
-  },
-});
-
-export const getByKey = query({
+export const getByKey = internalQuery({
   args: {
     key: v.string(),
   },
@@ -147,7 +74,7 @@ export const getQuizzesPaginated = query({
 
         const userCategories = await ctx.db
           .query('userCategories')
-          .filter((q) => q.eq(q.field('userId'), userId))
+          .withIndex('by_userId', (q) => q.eq('userId', userId))
           .collect();
 
         if (userCategories.length > 0) {
@@ -288,7 +215,7 @@ export const getQuizzesPaginated = query({
   },
 });
 
-export const getByKeys = query({
+export const getByKeys = internalQuery({
   args: {
     keys: v.array(v.string()),
   },
@@ -303,7 +230,7 @@ export const getByKeys = query({
 });
 
 // New function to fetch quizzes by type and category
-export const getQuizzesByCategory = query({
+export const getQuizzesByCategory = internalQuery({
   args: {
     categoryId: v.id('categories'),
   },
@@ -316,7 +243,7 @@ export const getQuizzesByCategory = query({
 });
 
 // New function to fetch all quizzes by type
-export const getQuizzes = query({
+export const getQuizzes = internalQuery({
   args: {},
   handler: async (ctx) => {
     return await ctx.db.query('quizzes').collect();
@@ -326,7 +253,7 @@ export const getQuizzes = query({
 /**
  * 모든 퀴즈 키를 가져오는 쿼리
  */
-export const getAllQuizKeys = query({
+export const getAllQuizKeys = internalQuery({
   args: {},
   handler: async (ctx) => {
     const quizzes = await ctx.db.query('quizzes').collect();

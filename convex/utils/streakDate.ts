@@ -22,6 +22,23 @@ export function streakYesterday(): string {
   return new Date(Date.now() - DAY_MS).toISOString().split('T')[0];
 }
 
+/** The UTC day before `date` (YYYY-MM-DD). */
+export function streakDayBefore(date: string): string {
+  return new Date(Date.parse(`${date}T00:00:00.000Z`) - DAY_MS)
+    .toISOString()
+    .split('T')[0];
+}
+
+/**
+ * How long after 00:00 UTC (09:00 KST) yesterday's daily quiz can still be
+ * handed in, for players who were answering it when the day changed.
+ */
+const DAILY_GRACE_MS = 60 * 60 * 1000;
+
+export function isWithinDailyGrace(now = Date.now()): boolean {
+  return now % DAY_MS < DAILY_GRACE_MS;
+}
+
 /** Lower bound (inclusive) of the UTC day window for `createdAt` filters. */
 export function streakDayStart(date: string): string {
   return date;

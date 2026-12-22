@@ -1,4 +1,4 @@
-import {render} from '@testing-library/react-native';
+import {act, render, screen} from '@testing-library/react-native';
 import type {ReactNode} from 'react';
 import React from 'react';
 
@@ -265,6 +265,37 @@ const reviewQuiz = {
     },
   ],
 };
+
+describe('ReviewQuizPage session', () => {
+  it('asks every review although answered ones leave the live list', async () => {
+    mockUseMutation.mockReturnValue(jest.fn(() => Promise.resolve()));
+    const review = (id: string) => ({
+      quiz: {...reviewQuiz, _id: id},
+      reviewId: id,
+      reviewStage: 0,
+    });
+    mockUseQuery.mockReturnValue([review('a'), review('b'), review('c')]);
+    const view = await render(<ReviewQuizPage />);
+    const asked: string[] = [];
+
+    for (const remaining of [['b', 'c'], ['c'], []]) {
+      const {quiz} = screen.getByTestId('quiz-view').props;
+      asked.push(quiz._id);
+      await act(() =>
+        screen.getByTestId('quiz-view').props.onPressAnswer(quiz.options[0]),
+      );
+      mockUseQuery.mockReturnValue(remaining.map(review));
+      await act(async () => {
+        await screen.getByTestId('quiz-view').props.onContinue();
+        await new Promise((resolve) => setTimeout(resolve, 310));
+      });
+      await view.rerender(<ReviewQuizPage />);
+    }
+
+    expect(asked).toEqual(['a', 'b', 'c']);
+    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/articles');
+  });
+});
 
 describe('ReviewQuizPage accessibility', () => {
   beforeEach(() => {

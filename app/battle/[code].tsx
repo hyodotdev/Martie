@@ -151,7 +151,9 @@ function BattleRoomPage(): JSX.Element {
           logEvent(LOG_EVENTS.BATTLE_LEFT, {
             phase: launching ? 'countdown' : 'match',
           });
-          void leave().finally(() => navigation.dispatch(data.action));
+          // Offline, the mutation waits for the connection; the player does not.
+          void leave();
+          navigation.dispatch(data.action);
         },
       },
     ]);

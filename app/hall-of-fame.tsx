@@ -37,7 +37,7 @@ export default function HallOfFame(): JSX.Element {
       <View
         accessible
         accessibilityLabel={[
-          `${index + 1}${t('common.rank')}`,
+          t('common.rank', {rank: index + 1}),
           item.user?.displayName,
           `${item.correctCount}`,
         ]

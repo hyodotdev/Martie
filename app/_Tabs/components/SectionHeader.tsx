@@ -21,7 +21,7 @@ export default function SectionHeader(): JSX.Element {
   const myRank = useQuery(api.rank.queries.getMyRank);
 
   const rankInfo = myRank
-    ? `${myRank.position}${t('common.rank')}`
+    ? t('common.rank', {rank: myRank.position})
     : undefined;
   const featherCount = user?.featherCount ?? 0;
   const featherCountLabel =

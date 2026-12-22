@@ -10,6 +10,7 @@ const mockUpdateBulbCount = jest.fn(() => Promise.resolve());
 const mockClearAnswers = jest.fn();
 const mockLogEvent = jest.fn();
 const mockPlay = jest.fn();
+let mockIsPremium = false;
 let mockBulbCount = 2;
 let mockSearchParams = {
   hasPassed: 'true',
@@ -167,7 +168,7 @@ jest.mock('../../src/stores/quizStore', () => ({
 jest.mock('../../src/stores/userStore', () => ({
   useUserStore: {
     getState: () => ({
-      isPremium: false,
+      isPremium: mockIsPremium,
     }),
   },
 }));
@@ -310,6 +311,22 @@ describe('QuizFinal', () => {
     });
     expect(mockUpdateBulbCount).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+  });
+
+  it('lets a premium player continue without bulbs', async () => {
+    mockBulbCount = 0;
+    mockIsPremium = true;
+    const {getByLabelText} = await render(<QuizFinal />);
+
+    await fireEvent.press(getByLabelText('Play Next Level'));
+    await act(() => {
+      jest.runOnlyPendingTimers();
+    });
+
+    expect(mockToastError).not.toHaveBeenCalled();
+    expect(mockUpdateBulbCount).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/quiz');
+    mockIsPremium = false;
   });
 
   it('keeps replay on the practice quiz route', async () => {

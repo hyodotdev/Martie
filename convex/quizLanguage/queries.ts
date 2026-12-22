@@ -1,10 +1,10 @@
-import {query} from '../_generated/server';
+import {internalQuery} from '../_generated/server';
 import {v} from 'convex/values';
 import {paginationOptsValidator} from '../utils/validators';
 import {Id} from '../_generated/dataModel';
 
 // 모든 퀴즈 언어 항목의 키를 가져오는 쿼리
-export const getAllKeys = query({
+export const getAllKeys = internalQuery({
   args: {},
   handler: async (ctx) => {
     // 모든 퀴즈 언어 데이터 가져오기
@@ -21,7 +21,7 @@ export const getAllKeys = query({
 });
 
 // 특정 언어와 유형에 대한 모든 텍스트 가져오기
-export const getByLanguage = query({
+export const getByLanguage = internalQuery({
   args: {
     language: v.union(v.literal('en'), v.literal('ko'), v.literal('ja')),
   },
@@ -35,7 +35,7 @@ export const getByLanguage = query({
 });
 
 // 특정 퀴즈 키에 대한 모든 언어 텍스트 가져오기
-export const getLangByKey = query({
+export const getLangByKey = internalQuery({
   args: {
     key: v.string(),
   },
@@ -48,7 +48,7 @@ export const getLangByKey = query({
 });
 
 // 특정 퀴즈 키와 언어에 대한 텍스트 가져오기
-export const getLangByKeyAndLanguage = query({
+export const getLangByKeyAndLanguage = internalQuery({
   args: {
     key: v.string(),
     language: v.union(v.literal('en'), v.literal('ko'), v.literal('ja')),
@@ -66,7 +66,7 @@ export const getLangByKeyAndLanguage = query({
 /**
  * 퀴즈 언어 데이터의 키만 페이지네이션으로 가져오는 쿼리
  */
-export const getPaginatedKeys = query({
+export const getPaginatedKeys = internalQuery({
   args: {
     cursor: paginationOptsValidator.cursor,
     limit: paginationOptsValidator.limit,

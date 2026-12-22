@@ -1,4 +1,5 @@
 import notifee, {
+  AndroidImportance,
   AuthorizationStatus,
   Notification,
   type TimestampTrigger,
@@ -30,11 +31,7 @@ type NotificationArgs = {
 };
 
 export type NotiPermissionSource =
-  | 'onboarding'
-  | 'settings'
-  | 'd2_retry'
-  | 'd3_retry'
-  | 'other';
+  'onboarding' | 'settings' | 'd2_retry' | 'd3_retry' | 'other';
 
 export async function requestNotificationPermission(
   toastOptions?: ToastOptions,
@@ -57,9 +54,7 @@ export async function requestNotificationPermission(
     // first-time/silent re-ask hurts retention. We still track the result
     // via the analytics event above, so the funnel remains visible.
     const isPassive =
-      source === 'onboarding' ||
-      source === 'd2_retry' ||
-      source === 'd3_retry';
+      source === 'onboarding' || source === 'd2_retry' || source === 'd3_retry';
     if (!isPassive) {
       toast(t('common.notificationPermissionNotGranted'), toastOptions);
     }
@@ -374,18 +369,42 @@ const STREAK_REMINDER_STAGES: StreakReminderStage[] = [
 
 const STREAK_REMINDER_IDS = STREAK_REMINDER_STAGES.map((s) => s.id);
 
-/** iOS refuses to schedule anything until the user allows notifications. */
-async function canScheduleNotifications(): Promise<boolean> {
+/**
+ * iOS refuses to schedule anything until the user allows notifications, and
+ * Android drops a notification whose channel does not exist.
+ */
+async function prepareNotifications(): Promise<boolean> {
   const {authorizationStatus} = await notifee.getNotificationSettings();
-  return (
-    authorizationStatus === AuthorizationStatus.AUTHORIZED ||
-    authorizationStatus === AuthorizationStatus.PROVISIONAL
-  );
+  if (
+    authorizationStatus !== AuthorizationStatus.AUTHORIZED &&
+    authorizationStatus !== AuthorizationStatus.PROVISIONAL
+  ) {
+    return false;
+  }
+  await notifee.createChannel({
+    id: ANDROID_CHANNEL_ID,
+    name: t('daily.title'),
+    importance: AndroidImportance.DEFAULT,
+  });
+  return true;
 }
 
-export async function createStreakReminderNotification(): Promise<void> {
+// Scheduling and canceling take several steps, so they run one after another:
+// a cancel must not be overtaken by a schedule that started before it.
+let streakReminderQueue: Promise<void> = Promise.resolve();
+
+function queueStreakReminderChange(change: () => Promise<void>): Promise<void> {
+  streakReminderQueue = streakReminderQueue.then(change, change);
+  return streakReminderQueue;
+}
+
+export function createStreakReminderNotification(): Promise<void> {
+  return queueStreakReminderChange(scheduleStreakReminders);
+}
+
+async function scheduleStreakReminders(): Promise<void> {
   try {
-    if (!(await canScheduleNotifications())) return;
+    if (!(await prepareNotifications())) return;
     const now = new Date();
 
     // 매번 다시 등록 — 단계별 시각이 바뀌었거나 어제분이 남아있을 수 있음.
@@ -434,7 +453,7 @@ export async function createNextDailyReadyNotification({
   wrongCount?: number;
 } = {}): Promise<void> {
   try {
-    if (!(await canScheduleNotifications())) return;
+    if (!(await prepareNotifications())) return;
     const now = new Date();
     const notificationTime = new Date(now);
     notificationTime.setDate(notificationTime.getDate() + 1);
@@ -477,7 +496,11 @@ export async function createNextDailyReadyNotification({
  * `createTriggerNotification`; `cancelNotification` only clears displayed
  * notifications and leaves the future-scheduled triggers behind.
  */
-export async function cancelStreakReminderNotification(): Promise<void> {
+export function cancelStreakReminderNotification(): Promise<void> {
+  return queueStreakReminderChange(removeStreakReminders);
+}
+
+async function removeStreakReminders(): Promise<void> {
   for (const id of STREAK_REMINDER_IDS) {
     try {
       await notifee.cancelTriggerNotification(id);

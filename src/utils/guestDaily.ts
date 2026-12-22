@@ -3,6 +3,7 @@ import {storage, Storage} from './storage';
 export type GuestDailyResult = {
   quizId: string;
   isCorrect: boolean;
+  timeSpentMs?: number;
 };
 
 export function getGuestDailyResultsToday(
@@ -25,6 +26,10 @@ export function getGuestDailyResultsToday(
       .map((result) => ({
         quizId: result.quizId,
         isCorrect: result.isCorrect,
+        timeSpentMs:
+          typeof result.timeSpentMs === 'number'
+            ? result.timeSpentMs
+            : undefined,
       }));
   } catch {
     return [];

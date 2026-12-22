@@ -1,9 +1,20 @@
 import React from 'react';
 import {act, create, type ReactTestRenderer} from 'react-test-renderer';
 import {Alert, Platform} from 'react-native';
-import {useIAP} from '../../src/utils/iap';
+import {getAvailablePurchases, useIAP} from '../../src/utils/iap';
+import {processingPurchases} from '../../src/hooks/useStorePurchaseRecovery';
 import PurchaseWrapper from '../../app/purchase';
-import {BULB_PACK_SKUS} from '../../src/utils/iapEntitlements';
+import {
+  BULB_PACK_SKUS,
+  getPurchaseRecordTransactionId,
+  PREMIUM_SUBSCRIPTION_IDS,
+} from '../../src/utils/iapEntitlements';
+import {
+  addAmazonBuyer,
+  clearAmazonBuyers,
+  getAmazonBuyers,
+} from '../../src/utils/amazonBuyer';
+import {ErrorCode} from 'expo-iap/build/types';
 import type {Purchase, UserChoiceBillingDetails} from 'expo-iap';
 import type {FunctionReference} from 'convex/server';
 
@@ -22,21 +33,32 @@ const mockGrantBulbs = jest.fn();
 const mockShowSignIn = jest.fn();
 let mockIsAuthenticated = true;
 let mockAuthLoading = false;
+let mockAvailablePurchases: object[] = [];
 let mockUserId: string | undefined = 'user-a';
+let mockIapStore = 'google';
 let mockAlternativeBilling = true;
 let mockPaymentTestTools = false;
 let mockOptions: IapOptions;
 
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return {extra: {iapStore: mockIapStore}};
+    },
+  },
+}));
 jest.mock('../../src/utils/iap', () => ({
   ...jest.requireActual('../../src/utils/iap'),
-  finishTransaction: mockFinishTransaction,
+  ErrorCode: jest.requireActual('expo-iap/build/types').ErrorCode,
+  finishTransaction: (...args: unknown[]) => mockFinishTransaction(...args),
   useIAP: jest.fn((options: IapOptions) => {
     mockOptions = options;
     return {
       connected: true,
       products: [],
       subscriptions: [],
-      availablePurchases: [],
+      availablePurchases: mockAvailablePurchases,
       activeSubscriptions: [],
       requestPurchase: mockRequestPurchase,
       fetchProducts: mockFetchProducts,
@@ -615,4 +637,156 @@ it('retries acknowledgement after a successful grant without a second client gra
   });
   expect(mockFinishTransaction).toHaveBeenCalledTimes(2);
   expect(mockGrantBulbs).not.toHaveBeenCalled();
+});
+
+it('tells the player a cash payment is pending instead of failed', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await act(async () => {
+    await mockOptions.onPurchaseSuccess?.({
+      ...googlePurchase,
+      purchaseState: 'pending',
+    });
+  });
+  expect(alert).toHaveBeenLastCalledWith(
+    'purchase.paymentPendingTitle',
+    'purchase.paymentPendingBody',
+  );
+  expect(mockVerify).not.toHaveBeenCalled();
+  expect(mockFinishTransaction).not.toHaveBeenCalled();
+});
+
+it('still checks owned purchases when the catalog fails to load', async () => {
+  mockIsAuthenticated = false;
+  await act(async () => renderer.update(<PurchaseWrapper />));
+  mockGetPurchases.mockClear();
+  mockFetchProducts.mockRejectedValueOnce(new Error('offline'));
+  mockIsAuthenticated = true;
+  await act(async () => renderer.update(<PurchaseWrapper />));
+  expect(mockGetPurchases).toHaveBeenCalled();
+});
+
+it('frees the buy buttons when the recovery already holds the purchase', async () => {
+  await act(async () => screen().onBuyBulbs(BULB_PACK_SKUS[0]));
+  processingPurchases.add(getPurchaseRecordTransactionId(googlePurchase));
+  await act(async () => {
+    await mockOptions.onPurchaseSuccess?.(googlePurchase);
+  });
+  processingPurchases.clear();
+  expect(mockVerify).not.toHaveBeenCalled();
+  await act(async () => screen().onBuyBulbs(BULB_PACK_SKUS[0]));
+  expect(mockRequestPurchase).toHaveBeenCalledTimes(2);
+});
+
+it('recovers the other purchases when one carries no transaction id', async () => {
+  mockAvailablePurchases = [
+    {productId: BULB_PACK_SKUS[1], store: 'google', purchaseState: 'purchased'},
+    googlePurchase,
+  ];
+  await act(async () => renderer.update(<PurchaseWrapper />));
+  mockAvailablePurchases = [];
+  expect(screen()).toBeDefined();
+  expect(mockVerify).toHaveBeenCalledTimes(1);
+  expect(mockVerify).toHaveBeenCalledWith(
+    expect.objectContaining({productId: googlePurchase.productId}),
+  );
+});
+
+describe('Amazon buyer records', () => {
+  const sku = BULB_PACK_SKUS[0];
+  const receipt = {
+    ...googlePurchase,
+    store: 'amazon' as const,
+    purchaseToken: 'amazon-receipt',
+    userIdAmazon: 'amazon-user',
+  };
+  const buyUntil = async (code: ErrorCode) => {
+    await act(async () => screen().onBuyBulbs(sku));
+    const started = getAmazonBuyers(sku);
+    await act(async () => {
+      await mockOptions.onPurchaseError?.({
+        name: 'PurchaseError',
+        code,
+        message: code,
+        productId: sku,
+      });
+    });
+    return started;
+  };
+
+  beforeEach(() => {
+    clearAmazonBuyers(sku);
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockIapStore = 'amazon';
+  });
+  afterEach(() => {
+    clearAmazonBuyers(sku);
+    mockIapStore = 'google';
+  });
+
+  it.each([ErrorCode.UserCancelled, ErrorCode.PurchaseError])(
+    'leaves another buyer alone after an attempt that ends in %s',
+    async (code) => {
+      addAmazonBuyer(sku, 'user-b');
+      expect(await buyUntil(code)).toEqual(['user-b', 'user-a']);
+      expect(getAmazonBuyers(sku)).toEqual(['user-b']);
+    },
+  );
+
+  it('keeps the buyer while the payment is pending', async () => {
+    await buyUntil(ErrorCode.DeferredPayment);
+    expect(getAmazonBuyers(sku)).toEqual(['user-a']);
+  });
+
+  it('records the buyer of a late success that cannot be verified', async () => {
+    await buyUntil(ErrorCode.UserCancelled);
+    expect(getAmazonBuyers(sku)).toEqual([]);
+    mockAmazonVerify.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      await mockOptions.onPurchaseSuccess?.(receipt);
+    });
+    expect(getAmazonBuyers(sku)).toEqual(['user-a']);
+  });
+
+  it('never records a subscription another account started', async () => {
+    const productId = PREMIUM_SUBSCRIPTION_IDS[0];
+    addAmazonBuyer(productId, 'user-b');
+    mockAvailablePurchases = [{...receipt, productId}];
+    await act(async () => renderer.update(<PurchaseWrapper />));
+    mockAvailablePurchases = [];
+    clearAmazonBuyers(productId);
+    expect(mockAmazonVerify).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['lets', ['user-b', 'user-a'], 1],
+    ['refuses', ['user-b'], 0],
+  ] as const)(
+    '%s an account claim an owned product when recorded are %s',
+    async (_verb, recorded, verified) => {
+      recorded.forEach((userId) => addAmazonBuyer(sku, userId));
+      jest.mocked(getAvailablePurchases).mockResolvedValue([receipt]);
+      mockAmazonVerify.mockResolvedValue({bulbsGranted: 10});
+      await buyUntil(ErrorCode.AlreadyOwned);
+      expect(mockAmazonVerify).toHaveBeenCalledTimes(verified);
+      expect(getAmazonBuyers(sku)).toEqual(verified ? [] : ['user-b']);
+    },
+  );
+
+  it('forgets the buyer once a restored subscription is verified', async () => {
+    const productId = PREMIUM_SUBSCRIPTION_IDS[0];
+    addAmazonBuyer(productId, 'user-a');
+    mockAmazonVerify.mockResolvedValue({bulbsGranted: 0});
+    mockAvailablePurchases = [{...receipt, productId}];
+    await act(async () => renderer.update(<PurchaseWrapper />));
+    mockAvailablePurchases = [];
+    expect(mockAmazonVerify).toHaveBeenCalledTimes(1);
+    expect(getAmazonBuyers(productId)).toEqual([]);
+  });
+
+  it('keeps the buyer when the session drops during the payment', async () => {
+    await act(async () => screen().onBuyBulbs(sku));
+    mockIsAuthenticated = false;
+    await act(async () => renderer.update(<PurchaseWrapper />));
+    expect(getAmazonBuyers(sku)).toEqual(['user-a']);
+  });
 });

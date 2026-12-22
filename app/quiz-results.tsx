@@ -15,7 +15,9 @@ import QuizResultItem from '../src/uis/QuizResultItem';
 const LIST_SIZE = 20;
 
 export default function QuizResults(): JSX.Element {
-  const language = getLocale();
+  // Quizzes exist in three languages; the server refuses any other.
+  const locale = getLocale();
+  const language = locale === 'ko' || locale === 'ja' ? locale : 'en';
 
   const {
     results: quizResults,

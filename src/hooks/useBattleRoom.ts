@@ -7,6 +7,9 @@ import {getLocale} from '../STRINGS';
 import {estimateClockOffset} from '../utils/battle';
 import {logError} from '../utils/error';
 
+// A reply slower than this says little about the server clock.
+const MAX_CLOCK_ROUND_TRIP_MS = 2000;
+
 type QuizLanguage = 'en' | 'ko' | 'ja';
 
 export type BattleJoinError =
@@ -47,12 +50,17 @@ export function useBattleRoom(code: string) {
   const [hasJoined, setHasJoined] = useState(false);
   const joinedKeyRef = useRef<string | null>(null);
 
-  const syncClock = useCallback(
-    (sentAt: number, serverNow: number) => {
-      setOffsetMs(estimateClockOffset(sentAt, Date.now(), serverNow));
-    },
-    [],
-  );
+  const hasClockRef = useRef(false);
+  const [joinAttempt, setJoinAttempt] = useState(0);
+
+  const syncClock = useCallback((sentAt: number, serverNow: number) => {
+    const receivedAt = Date.now();
+    if (hasClockRef.current && receivedAt - sentAt > MAX_CLOCK_ROUND_TRIP_MS) {
+      return;
+    }
+    hasClockRef.current = true;
+    setOffsetMs(estimateClockOffset(sentAt, receivedAt, serverNow));
+  }, []);
 
   useEffect(() => {
     if (isAuthLoading || !isAuthenticated || !code) return;
@@ -74,7 +82,30 @@ export function useBattleRoom(code: string) {
         joinedKeyRef.current = null;
         setJoinError('network');
       });
-  }, [code, isAuthLoading, isAuthenticated, joinRoom, syncClock]);
+  }, [code, isAuthLoading, isAuthenticated, joinAttempt, joinRoom, syncClock]);
+
+  // A host who was away or a dropped connection can come back, so ask again
+  // when the host shows up or the player returns to the app.
+  const hostSeenAt = room?.host?.seenAt;
+  const refusedHostSeenAtRef = useRef(hostSeenAt);
+  useEffect(() => {
+    if (joinError !== 'host_offline' && joinError !== 'network') {
+      refusedHostSeenAtRef.current = hostSeenAt;
+      return;
+    }
+    const retry = () => {
+      joinedKeyRef.current = null;
+      setJoinAttempt((attempt) => attempt + 1);
+    };
+    if (hostSeenAt !== refusedHostSeenAtRef.current) {
+      refusedHostSeenAtRef.current = hostSeenAt;
+      retry();
+    }
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') retry();
+    });
+    return () => subscription.remove();
+  }, [hostSeenAt, joinError]);
 
   const isLive =
     hasJoined &&

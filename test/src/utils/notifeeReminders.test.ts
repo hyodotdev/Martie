@@ -1,6 +1,7 @@
 import notifee from '@notifee/react-native';
 import {logError} from '../../../src/utils/error';
 import {
+  cancelStreakReminderNotification,
   createNextDailyReadyNotification,
   createStreakReminderNotification,
 } from '../../../src/utils/notifee';
@@ -11,7 +12,9 @@ jest.mock('@notifee/react-native', () => ({
     getNotificationSettings: jest.fn(),
     cancelTriggerNotification: jest.fn(),
     createTriggerNotification: jest.fn(),
+    createChannel: jest.fn(),
   },
+  AndroidImportance: {DEFAULT: 3},
   AuthorizationStatus: {
     NOT_DETERMINED: -1,
     DENIED: 0,
@@ -49,9 +52,35 @@ describe('reminder notifications', () => {
     settings.mockResolvedValue({authorizationStatus: 1});
     await createStreakReminderNotification();
     expect(schedule).toHaveBeenCalledTimes(3);
+    // Android shows nothing on a channel that was never created.
+    const createChannel = notifee.createChannel as jest.Mock;
+    const {android} = schedule.mock.calls[0][0];
+    expect(createChannel).toHaveBeenCalledWith(
+      expect.objectContaining({id: android.channelId}),
+    );
+    expect(createChannel.mock.invocationCallOrder[0]).toBeLessThan(
+      schedule.mock.invocationCallOrder[0],
+    );
 
     settings.mockResolvedValue({authorizationStatus: 2});
     await createNextDailyReadyNotification();
     expect(schedule).toHaveBeenCalledTimes(4);
+  });
+
+  it('leaves nothing scheduled when a cancel follows a schedule at once', async () => {
+    const scheduled = new Set<string>();
+    schedule.mockImplementation(async ({id}: {id: string}) => {
+      scheduled.add(id);
+    });
+    (notifee.cancelTriggerNotification as jest.Mock).mockImplementation(
+      async (id: string) => {
+        scheduled.delete(id);
+      },
+    );
+    settings.mockResolvedValue({authorizationStatus: 1});
+    void createStreakReminderNotification();
+    await cancelStreakReminderNotification();
+    expect(schedule).toHaveBeenCalledTimes(3);
+    expect(scheduled.size).toBe(0);
   });
 });

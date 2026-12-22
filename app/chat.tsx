@@ -84,9 +84,8 @@ export default function Chat(): JSX.Element {
     const askAboutTheQuestion = async () => {
       try {
         setLoading(true);
-        const decodedQuestion = decodeURIComponent(question);
-
-        const reply = await askOnDeviceAi(decodedQuestion, []);
+        // The router already decoded it; a second pass throws on a "%".
+        const reply = await askOnDeviceAi(question, []);
 
         const initialMessage: ChatMessage = {
           _id: `initial-${Date.now()}` as unknown as Id<'chats'>,
@@ -191,8 +190,7 @@ export default function Chat(): JSX.Element {
 
   const handleGoogleSearch = useCallback(() => {
     if (!question) return;
-    const decoded = decodeURIComponent(question);
-    const url = `https://www.google.com/search?q=${encodeURIComponent(decoded)}`;
+    const url = `https://www.google.com/search?q=${encodeURIComponent(question)}`;
     void Linking.openURL(url).catch((error) => {
       logError(error, 'FAILED_CHAT_GOOGLE_SEARCH');
     });

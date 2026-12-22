@@ -4,7 +4,10 @@ import {BATTLE_HEARTBEAT_MS} from '../../../convex/battle/logic';
 import {useBattleRoom} from '../../../src/hooks/useBattleRoom';
 
 let mockAuth = {isAuthenticated: true, isLoading: false};
-let mockRoom: {status: string; myRole: string | null} | null | undefined;
+let mockRoom:
+  | {status: string; myRole: string | null; host?: {seenAt: number}}
+  | null
+  | undefined;
 const mockJoin = jest.fn();
 const mockHeartbeat = jest.fn();
 const mockLeave = jest.fn().mockResolvedValue({ok: true});
@@ -101,5 +104,37 @@ describe('useBattleRoom', () => {
       await result.current.leave();
     });
     expect(mockLeave).toHaveBeenCalledWith({code: 'abcd2345'});
+  });
+
+  it('joins once the host who was away comes back', async () => {
+    mockRoom = {status: 'waiting', myRole: null, host: {seenAt: 100}};
+    mockJoin.mockResolvedValueOnce({ok: false, reason: 'host_offline'});
+    const {result, rerender} = await renderHook(() => useBattleRoom('abcd2345'));
+    await waitFor(() => expect(result.current.joinError).toBe('host_offline'));
+    await rerender({});
+    expect(mockJoin).toHaveBeenCalledTimes(1);
+
+    mockRoom = {status: 'waiting', myRole: null, host: {seenAt: 900}};
+    await rerender({});
+    await waitFor(() => expect(result.current.hasJoined).toBe(true));
+    expect(mockJoin).toHaveBeenCalledTimes(2);
+    expect(result.current.joinError).toBeNull();
+  });
+
+  it('keeps its clock when a heartbeat was stuck offline', async () => {
+    const {result} = await renderHook(() => useBattleRoom('abcd2345'));
+    await waitFor(() => expect(result.current.hasJoined).toBe(true));
+    await act(async () => {});
+    const before = result.current.offsetMs;
+    mockHeartbeat.mockImplementationOnce(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({serverNow: Date.now() + 5000}), 8000),
+        ),
+    );
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(BATTLE_HEARTBEAT_MS + 8000);
+    });
+    expect(Math.abs(result.current.offsetMs - before)).toBeLessThan(500);
   });
 });

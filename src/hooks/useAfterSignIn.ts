@@ -1,6 +1,7 @@
 import {useEffect, useRef} from 'react';
 import {useRouter} from 'expo-router';
 import {useConvexAuth, useMutation} from 'convex/react';
+import {ConvexError} from 'convex/values';
 import {toast} from '@backpackapp-io/react-native-toast';
 import {api} from '../../convex/_generated/api';
 import {t} from '../STRINGS';
@@ -12,6 +13,7 @@ import {
 } from '../utils/analytics';
 import {storage, Storage} from '../utils/storage';
 import {decodePendingBattle} from '../utils/battle';
+import {streakToday, streakYesterday} from '../utils/streakDate';
 import {getAcquisitionSource} from '../utils/acquisition';
 
 export type SignInMethod = 'email_link' | 'email_otp';
@@ -80,13 +82,20 @@ export function useAfterSignIn({
         if (guestDailyRaw) {
           try {
             const guestDaily = JSON.parse(guestDailyRaw);
-            const today = new Date().toISOString().split('T')[0];
-            if (guestDaily.date === today && Array.isArray(guestDaily.results)) {
+            // The server still takes yesterday's quiz just after the day
+            // changed, and refuses it later.
+            const isRecent =
+              guestDaily.date === streakToday() ||
+              guestDaily.date === streakYesterday();
+            if (isRecent && Array.isArray(guestDaily.results)) {
               await completeDailyChallenge({results: guestDaily.results});
             }
             storage.delete(Storage.GuestDailyResult);
           } catch (err) {
-            logError(err, 'sync-guest-daily');
+            // Refused for good, so there is nothing left to retry.
+            if (err instanceof ConvexError)
+              storage.delete(Storage.GuestDailyResult);
+            else logError(err, 'sync-guest-daily');
           }
         }
 

@@ -37,7 +37,7 @@ import type {
 import {useUserStore} from '../src/stores/userStore';
 import {useEffect, useState, useCallback, useRef} from 'react';
 import {api} from '../convex/_generated/api';
-import {useAction, useConvexAuth, useMutation, useQuery} from 'convex/react';
+import {useConvexAuth, useMutation, useQuery} from 'convex/react';
 import {logError} from '../src/utils/error';
 import {logEvent} from '../src/utils/analytics';
 import {useBulbManager} from '../src/hooks/useBulbManager';
@@ -56,8 +56,11 @@ import {
   PREMIUM_SUBSCRIPTION_IDS as subscriptionSkus,
   getPremiumPlanForSubscriptionId,
   getPurchaseRecordTransactionId,
+  getAmazonReceipt,
   getSubscriptionPlanProductId,
   isActiveSubscriptionPurchase,
+  isAmazonPurchase,
+  isGooglePurchase,
   type PurchaseLike,
 } from '../src/utils/iapEntitlements';
 import {
@@ -85,6 +88,18 @@ import PaymentTestBanner, {
   type TestBannerMode,
 } from '../src/components/payment/PaymentTestBanner';
 import {useSignInRequireModalStore} from '../src/stores/signInRequireModalStore';
+import {
+  addAmazonBuyer,
+  clearAmazonBuyers,
+  confirmAmazonBuyer,
+  getAmazonBuyers,
+  removeAmazonBuyer,
+} from '../src/utils/amazonBuyer';
+import {
+  listUnfinishedPurchases,
+  processingPurchases,
+  useStorePurchaseCompletion,
+} from '../src/hooks/useStorePurchaseRecovery';
 
 const getAndroidSubscriptionStore = (): AndroidSubscriptionStore => {
   const store: unknown = Constants.expoConfig?.extra?.iapStore;
@@ -96,36 +111,12 @@ const SUPPORTED_PLATFORMS = ['ios', 'android'];
 
 const DEFAULT_RESTORED_PURCHASE_CURRENCY = 'USD';
 
-const getIapStore = (purchase?: PurchaseLike | null): string =>
-  typeof purchase?.store === 'string' ? purchase.store : Platform.OS;
-
 const getAppleAccountToken = (userId?: string) =>
   userId ? uuidv5(`martie:user:${userId}`, uuidv5.URL) : undefined;
-
-const isAmazonPurchase = (purchase?: PurchaseLike | null): boolean =>
-  getIapStore(purchase) === 'amazon';
-
-const readString = (source: object, key: string): string | null => {
-  const value: unknown = Reflect.get(source, key);
-  return typeof value === 'string' && value ? value : null;
-};
-
-// Amazon RVS needs the receipt id (purchaseToken) and the Amazon user id.
-const getAmazonReceipt = (
-  purchase: object,
-  fallbackReceiptId: string,
-): {receiptId: string; amazonUserId: string} => ({
-  receiptId: readString(purchase, 'purchaseToken') ?? fallbackReceiptId,
-  amazonUserId: readString(purchase, 'userIdAmazon') ?? '',
-});
 
 // Horizon purchases cannot be verified on the server yet (no account proof
 // in the JS layer), so Horizon builds show the app-store notice instead.
 const IS_HORIZON_BUILD = getAndroidSubscriptionStore() === 'horizon';
-
-const isGooglePurchase = (purchase?: PurchaseLike | null): boolean =>
-  Platform.OS === 'android' &&
-  !['horizon', 'amazon'].includes(getIapStore(purchase));
 
 const getBulbPackCount = (productId: string): number => {
   if (productId === bulbPackSkus[0]) {
@@ -1333,10 +1324,13 @@ function PurchaseWrapper() {
   const setCertifiedBadge = useUserStore((s) => s.setCertifiedBadge);
 
   // Convex actions/mutations
-  const verifyAmazonPurchase = useAction(api.amazon.verifyAmazonPurchase);
   const grantTestBulbs = useMutation(api.user.mutations.grantTestBulbs);
-  const verifyPurchaseAction = useAction(api.iap.verifyPurchase);
-  const verifyApplePurchase = useAction(api.apple.verifyApplePurchase);
+  const {
+    completeApplePurchase,
+    completeGooglePurchase,
+    recoverStorePurchase,
+    verifyAmazonPurchase,
+  } = useStorePurchaseCompletion(currentUserId);
 
   const subscriptionAlertShown = useRef<boolean>(false);
   const currentPurchaseProductId = useRef<string | null>(null);
@@ -1353,11 +1347,17 @@ function PurchaseWrapper() {
     onChoice: (token: string) => void;
   } | null>(null);
   const handledUserChoiceTokens = useRef<Set<string>>(new Set());
-  const processingPurchaseTransactionIds = useRef<Set<string>>(new Set());
   const handledPurchaseTransactionIds = useRef<Set<string>>(new Set());
+  const ownTransactionId = useRef<string | null>(null);
+  // Set while an attempt that added its buyer has not ended yet.
+  const addedAmazonBuyer = useRef<{productId: string; userId: string} | null>(
+    null,
+  );
   const recordedSubscriptionTransactionIds = useRef<Set<string>>(new Set());
 
   const [isLoading, setIsLoading] = useState(false);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [didTryCatalog, setDidTryCatalog] = useState(false);
   const [badgeOwned, setBadgeOwned] = useState(() => hasCertifiedBadge);
   const [isCheckingEntitlements, setIsCheckingEntitlements] = useState(
     () => isPlatformSupported && !SHOW_PAYMENT_TEST_TOOLS,
@@ -1373,6 +1373,12 @@ function PurchaseWrapper() {
   }, []);
 
   const finishPurchaseAttempt = useCallback(() => {
+    // Still set only when the attempt bought nothing.
+    if (addedAmazonBuyer.current) {
+      const {productId, userId} = addedAmazonBuyer.current;
+      addedAmazonBuyer.current = null;
+      removeAmazonBuyer(productId, userId);
+    }
     setPurchaseLoading(false);
     currentPurchaseProductId.current = null;
     pendingUserChoiceBilling.current = null;
@@ -1381,6 +1387,8 @@ function PurchaseWrapper() {
   }, [setPurchaseLoading]);
 
   useEffect(() => {
+    // A payment may still be in flight, so its buyer stays recorded.
+    addedAmazonBuyer.current = null;
     finishPurchaseAttempt();
   }, [currentUserId, isAuthenticated, finishPurchaseAttempt]);
 
@@ -1403,6 +1411,12 @@ function PurchaseWrapper() {
       }
 
       handledPurchaseErrorKeys.current.add(key);
+      // The payment may still go through, so its buyer stays recorded.
+      if (
+        isDeferredOrPendingPurchaseError(error) ||
+        isServiceTimeoutPurchaseError(error)
+      )
+        addedAmazonBuyer.current = null;
       return true;
     },
     [],
@@ -1437,88 +1451,10 @@ function PurchaseWrapper() {
     });
   }, []);
 
-  const purchaseOwner = useRef(currentUserId);
   useEffect(() => {
-    purchaseOwner.current = currentUserId;
     recordedSubscriptionTransactionIds.current.clear();
     handledPurchaseTransactionIds.current.clear();
   }, [currentUserId]);
-  const completeGooglePurchase = useCallback(
-    async (
-      purchase: PurchaseLike,
-      productId: string,
-      amount = 0,
-      currency = 'USD',
-    ) => {
-      const owner = currentUserId;
-      if (
-        !owner ||
-        typeof purchase.purchaseToken !== 'string' ||
-        !purchase.purchaseToken
-      ) {
-        throw new Error('Google purchase requires an account and receipt');
-      }
-      const result = await verifyPurchaseAction({
-        packageName: 'dev.hyo.martie',
-        productId,
-        purchaseToken: purchase.purchaseToken,
-        completePurchase: true,
-        amount,
-        currency,
-      });
-      if (!result.isValid || !result.entitlement)
-        throw new Error('Google purchase is not valid');
-      if (purchaseOwner.current !== owner)
-        throw new Error('Purchase account changed');
-      return result.entitlement;
-    },
-    [currentUserId, verifyPurchaseAction],
-  );
-
-  const completeApplePurchase = useCallback(
-    async (purchase: PurchaseLike, productId: string) => {
-      const owner = currentUserId;
-      if (
-        !owner ||
-        typeof purchase.purchaseToken !== 'string' ||
-        !purchase.purchaseToken
-      ) {
-        throw new Error(
-          'Apple purchase requires an account and signed receipt',
-        );
-      }
-      const result = await verifyApplePurchase({
-        productId,
-        signedTransaction: purchase.purchaseToken,
-      });
-      if (purchaseOwner.current !== owner)
-        throw new Error('Purchase account changed');
-      return result;
-    },
-    [currentUserId, verifyApplePurchase],
-  );
-
-  const recoverStorePurchase = useCallback(
-    async (purchase: Purchase) => {
-      const productId =
-        getSubscriptionPlanProductId(purchase) ?? purchase.productId;
-      if (Platform.OS === 'ios')
-        await completeApplePurchase(purchase, productId);
-      else await completeGooglePurchase(purchase, productId);
-      await finishIapTransaction({
-        purchase,
-        isConsumable: bulbPackSkus.includes(productId),
-      });
-      if (productId === CERTIFIED_BADGE_SKU) syncCertifiedBadgeOwnership(true);
-      if (subscriptionSkus.includes(productId))
-        await useUserStore.getState().checkPremium();
-    },
-    [
-      completeApplePurchase,
-      completeGooglePurchase,
-      syncCertifiedBadgeOwnership,
-    ],
-  );
 
   const recordSubscriptionEntitlement = useCallback(
     async (
@@ -1553,12 +1489,21 @@ function PurchaseWrapper() {
           return;
         }
         if (isAmazonPurchase(entitlement)) {
+          const buyers = getAmazonBuyers(productId);
+          const isBuyerAskingAgain =
+            !!currentUserId &&
+            buyers.includes(currentUserId) &&
+            currentPurchaseProductId.current === productId &&
+            !addedAmazonBuyer.current;
+          if (!isBuyerAskingAgain && buyers.some((id) => id !== currentUserId))
+            throw new Error(t('purchase.tryAgainLater'));
           await verifyAmazonPurchase({
             productId,
             ...getAmazonReceipt(entitlement, transactionId),
             amount: 0,
             currency: DEFAULT_RESTORED_PURCHASE_CURRENCY,
           });
+          clearAmazonBuyers(productId);
           recordedSubscriptionTransactionIds.current.add(dedupeKey);
           return;
         }
@@ -1570,7 +1515,12 @@ function PurchaseWrapper() {
         throw error;
       }
     },
-    [completeApplePurchase, completeGooglePurchase, verifyAmazonPurchase],
+    [
+      completeApplePurchase,
+      completeGooglePurchase,
+      currentUserId,
+      verifyAmazonPurchase,
+    ],
   );
 
   const onStartPurchase = useCallback(
@@ -1583,10 +1533,16 @@ function PurchaseWrapper() {
       handledPurchaseErrorKeys.current.clear();
       currentPurchaseProductId.current = productId;
       lastPurchaseProductId.current = productId;
+      if (
+        currentUserId &&
+        getAndroidSubscriptionStore() === 'amazon' &&
+        addAmazonBuyer(productId, currentUserId)
+      )
+        addedAmazonBuyer.current = {productId, userId: currentUserId};
       setPurchaseLoading(true);
       return true;
     },
-    [setPurchaseLoading],
+    [currentUserId, setPurchaseLoading],
   );
 
   const findOwnedSubscription = useCallback(
@@ -1738,9 +1694,24 @@ function PurchaseWrapper() {
     },
     onPurchaseSuccess: async (purchase) => {
       if (!hasPurchaseAccount) return;
+      if (currentUserId && isAmazonPurchase(purchase)) {
+        addedAmazonBuyer.current = null;
+        confirmAmazonBuyer(
+          getSubscriptionPlanProductId(purchase) ?? purchase.productId,
+          currentUserId,
+        );
+      }
+      if (purchase.purchaseState === 'pending') {
+        finishPurchaseAttempt();
+        Alert.alert(
+          t('purchase.paymentPendingTitle'),
+          t('purchase.paymentPendingBody'),
+        );
+        return;
+      }
       let transactionId: string | null = null;
       let startedProcessingTransaction = false;
-      let skippedDuplicateTransaction = false;
+      let isAlreadyHandledHere = false;
       let purchaseCompleted = false;
 
       try {
@@ -1751,14 +1722,17 @@ function PurchaseWrapper() {
         transactionId = getPurchaseRecordTransactionId(purchase);
 
         if (
-          processingPurchaseTransactionIds.current.has(transactionId) ||
+          processingPurchases.has(transactionId) ||
           handledPurchaseTransactionIds.current.has(transactionId)
         ) {
-          skippedDuplicateTransaction = true;
+          // The recovery may hold it instead of this handler. Then nothing else
+          // ends the attempt, and the buy buttons would stay disabled.
+          isAlreadyHandledHere = ownTransactionId.current === transactionId;
           return;
         }
 
-        processingPurchaseTransactionIds.current.add(transactionId);
+        processingPurchases.add(transactionId);
+        ownTransactionId.current = transactionId;
         startedProcessingTransaction = true;
 
         if (Platform.OS === 'ios' || isGooglePurchase(purchase)) {
@@ -1834,6 +1808,7 @@ function PurchaseWrapper() {
           currency,
         });
         await finishTransaction({purchase, isConsumable});
+        clearAmazonBuyers(productId);
         if (!result.alreadyRecorded) {
           logEvent('purchase_recorded', {
             productId,
@@ -1884,7 +1859,8 @@ function PurchaseWrapper() {
         Alert.alert(t('purchase.purchaseError'), t('purchase.tryAgainLater'));
       } finally {
         if (startedProcessingTransaction && transactionId) {
-          processingPurchaseTransactionIds.current.delete(transactionId);
+          processingPurchases.delete(transactionId);
+          ownTransactionId.current = null;
           if (purchaseCompleted)
             handledPurchaseTransactionIds.current.add(transactionId);
           if (handledPurchaseTransactionIds.current.size > 50) {
@@ -1896,7 +1872,7 @@ function PurchaseWrapper() {
             }
           }
         }
-        if (!skippedDuplicateTransaction) {
+        if (!isAlreadyHandledHere) {
           finishPurchaseAttempt();
         }
       }
@@ -1942,17 +1918,11 @@ function PurchaseWrapper() {
               ? p.productId === productId
               : [...bulbPackSkus, CERTIFIED_BADGE_SKU].includes(p.productId),
           );
-          for (const m of matches) {
-            if (isGooglePurchase(m)) {
-              await recoverStorePurchase(m);
-              continue;
-            }
-            const consumable = bulbPackSkus.includes(m.productId);
-            await finishTransaction({purchase: m, isConsumable: consumable});
-            if (!consumable && m.productId === CERTIFIED_BADGE_SKU) {
-              syncCertifiedBadgeOwnership(true);
-            }
-          }
+          for (const m of matches)
+            await recoverStorePurchase(m, {
+              isPlayerAsking: true,
+              wasBuyerBefore: !addedAmazonBuyer.current,
+            });
           if (matches.some((m) => m.productId === CERTIFIED_BADGE_SKU)) {
             Alert.alert(
               t('purchase.thankYou'),
@@ -1966,6 +1936,7 @@ function PurchaseWrapper() {
           }
         } catch (e) {
           console.warn('resolve already owned (callback) error:', e);
+          Alert.alert(t('purchase.purchaseError'), t('purchase.tryAgainLater'));
         } finally {
           finishPurchaseAttempt();
         }
@@ -1990,6 +1961,16 @@ function PurchaseWrapper() {
     let cancelled = false;
     const initializeIAP = async (): Promise<void> => {
       setIsCheckingEntitlements(true);
+      // iOS only: other stores list these among the available purchases.
+      if (Platform.OS === 'ios') {
+        void listUnfinishedPurchases()
+          .then((purchases) =>
+            Promise.allSettled(
+              purchases.map((purchase) => recoverStorePurchase(purchase)),
+            ),
+          )
+          .catch(() => undefined);
+      }
       try {
         await fetchProducts({
           skus: [...bulbPackSkus, ...badgeSkus],
@@ -2000,7 +1981,12 @@ function PurchaseWrapper() {
           skus: subscriptionSkus,
           type: 'subs',
         });
-        if (cancelled) return;
+      } catch (error) {
+        console.error('Error loading the product catalog:', error);
+      }
+      if (cancelled) return;
+      setDidTryCatalog(true);
+      try {
         await getAvailablePurchases();
         if (cancelled) return;
         await useUserStore.getState().checkPremium();
@@ -2023,6 +2009,8 @@ function PurchaseWrapper() {
     fetchProducts,
     getAvailablePurchases,
     isPlatformSupported,
+    recoverStorePurchase,
+    catalogAttempt,
   ]);
 
   useEffect(() => {
@@ -2075,9 +2063,19 @@ function PurchaseWrapper() {
     if (!hasPurchaseAccount) return;
     for (const purchase of availablePurchases ?? []) {
       if (
-        (Platform.OS === 'ios' || isGooglePurchase(purchase)) &&
+        (Platform.OS === 'ios' ||
+          isGooglePurchase(purchase) ||
+          isAmazonPurchase(purchase)) &&
         [...bulbPackSkus, CERTIFIED_BADGE_SKU].includes(purchase.productId)
       ) {
+        try {
+          const transactionId = getPurchaseRecordTransactionId(purchase);
+          if (handledPurchaseTransactionIds.current.has(transactionId))
+            continue;
+        } catch {
+          // Without an id it cannot be verified; go on with the others.
+          continue;
+        }
         void recoverStorePurchase(purchase).catch(() => undefined);
       }
     }
@@ -2171,13 +2169,10 @@ function PurchaseWrapper() {
               const purchases = await getAvailablePurchasesFromStore();
               const existing = purchases.find((p) => p.productId === productId);
               if (existing) {
-                if (isGooglePurchase(existing))
-                  await recoverStorePurchase(existing);
-                else
-                  await finishTransaction({
-                    purchase: existing,
-                    isConsumable: true,
-                  });
+                await recoverStorePurchase(existing, {
+                  isPlayerAsking: true,
+                  wasBuyerBefore: !addedAmazonBuyer.current,
+                });
                 Alert.alert('Previous Purchase Restored', 'Please try again.');
               } else {
                 Alert.alert('Product Already Owned', 'Please try again later.');
@@ -2396,7 +2391,6 @@ function PurchaseWrapper() {
     [
       connected,
       finishPurchaseAttempt,
-      finishTransaction,
       iapReady,
       requirePurchaseAccount,
       currentUserId,
@@ -2506,13 +2500,10 @@ function PurchaseWrapper() {
             (p) => p.productId === CERTIFIED_BADGE_SKU,
           );
           if (existing) {
-            if (isGooglePurchase(existing))
-              await recoverStorePurchase(existing);
-            else
-              await finishTransaction({
-                purchase: existing,
-                isConsumable: false,
-              });
+            await recoverStorePurchase(existing, {
+              isPlayerAsking: true,
+              wasBuyerBefore: !addedAmazonBuyer.current,
+            });
             syncCertifiedBadgeOwnership(true);
             Alert.alert(
               t('purchase.thankYou'),
@@ -2541,7 +2532,6 @@ function PurchaseWrapper() {
     recoverStorePurchase,
     connected,
     finishPurchaseAttempt,
-    finishTransaction,
     iapReady,
     onStartPurchase,
     requestPurchase,
@@ -2671,8 +2661,9 @@ function PurchaseWrapper() {
         }
 
         if (Platform.OS === 'android' && isAlreadyOwnedPurchaseError(err)) {
-          const restoredSubscription =
-            await restoreExistingSubscription(subscriptionId);
+          const restoredSubscription = await restoreExistingSubscription(
+            subscriptionId,
+          ).catch(() => false);
           if (!restoredSubscription) {
             Alert.alert('Product Already Owned', 'Please try again later.');
           }
@@ -2848,6 +2839,56 @@ function PurchaseWrapper() {
           )}
         </View>
       </>
+    );
+  }
+
+  // The catalog did not load: offer a retry instead of an endless spinner.
+  if (
+    !SHOW_PAYMENT_TEST_TOOLS &&
+    !__DEV__ &&
+    connected &&
+    didTryCatalog &&
+    !isCheckingEntitlements &&
+    products.length === 0
+  ) {
+    return (
+      <View
+        style={css`
+          flex: 1;
+          justify-content: center;
+          align-items: center;
+          padding: 24px;
+          gap: 24px;
+        `}
+      >
+        <Typography.Body1
+          style={css`
+            text-align: center;
+            color: ${theme.text?.basic || '#37140B'};
+          `}
+        >
+          {t('purchase.storeConnectionError')}
+        </Typography.Body1>
+        <Pressable
+          testID="purchase-retry-catalog"
+          accessibilityRole="button"
+          accessibilityLabel={t('error.tryAgain')}
+          onPress={() => setCatalogAttempt((attempt) => attempt + 1)}
+          style={css`
+            padding: 16px 32px;
+            border-radius: 12px;
+            background-color: ${theme.button?.primary?.bg || '#FF5B50'};
+          `}
+        >
+          <Typography.Body1
+            style={css`
+              color: ${theme.button?.primary?.text || '#FFFFFF'};
+            `}
+          >
+            {t('error.tryAgain')}
+          </Typography.Body1>
+        </Pressable>
+      </View>
     );
   }
 

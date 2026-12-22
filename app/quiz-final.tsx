@@ -261,7 +261,8 @@ function QuizFinal(): JSX.Element {
   const handlePlayNextLevel = useCallback(async () => {
     if (!beginNavigationAction()) return;
 
-    if (!bulbCount) {
+    const {isPremium} = useUserStore.getState();
+    if (!isPremium && !bulbCount) {
       toast.error(t('common.notEnoughBulb'), {
         duration: 3000,
       });
@@ -270,8 +271,6 @@ function QuizFinal(): JSX.Element {
       return;
     }
 
-    // Check if user is premium before decrementing bulb count
-    const {isPremium} = useUserStore.getState();
     if (!isPremium) {
       updateBulbCount(1, 'subtract');
     }

@@ -12,6 +12,9 @@ const mockToast = jest.fn();
 const mockToastError = jest.fn();
 const mockToastSuccess = jest.fn();
 const mockUpdateBulbCount = jest.fn();
+let mockDailyChallenge: object | null | undefined = null;
+let mockIsAuthenticated = true;
+let mockGuestDaily: string | undefined;
 let mockBulbCount = 3;
 let mockBulbLoading = false;
 const mockAlertDialogClose = jest.fn();
@@ -131,12 +134,15 @@ jest.mock('react-native-mmkv', () => ({
     set: jest.fn(),
   })),
   useMMKVBoolean: () => [false, jest.fn()],
-  useMMKVString: () => [undefined, jest.fn()],
+  useMMKVString: (key: string) => [
+    key === 'GuestDailyResult' ? mockGuestDaily : undefined,
+    jest.fn(),
+  ],
 }));
 
 jest.mock('convex/react', () => ({
   useConvexAuth: () => ({
-    isAuthenticated: true,
+    isAuthenticated: mockIsAuthenticated,
     isLoading: false,
   }),
   useMutation: () => mockJoinLeague,
@@ -155,7 +161,7 @@ jest.mock('convex/react', () => ({
     }
 
     if (query === 'dailyChallenge.queries.getToday') {
-      return null;
+      return mockDailyChallenge;
     }
 
     if (query === 'league.queries.getMyLeague') {
@@ -218,7 +224,7 @@ jest.mock('../../src/STRINGS', () => ({
       'common.haveEarnedBulb': 'You have earned 3 bulb(s)!',
       'common.maxBulbReached': 'You have reached the maximum number of bulbs!',
       'common.notEnoughBulb': 'Not enough bulbs',
-      'common.rank': 'th',
+      'common.rank': `Rank ${params?.rank}`,
       'discover.title': 'Discover',
       'feather.count': `${params?.count ?? 0} Feathers`,
       'home.bulbRechargeInfo':
@@ -352,6 +358,10 @@ jest.mock('../../src/icons', () => ({
 import TabIndexMobile from '../../app/_Tabs/TabIndex/TabIndexMobile';
 // eslint-disable-next-line import/first
 import TabIndexTablet from '../../app/_Tabs/TabIndex/TabIndexTablet';
+import {
+  cancelStreakReminderNotification,
+  createStreakReminderNotification,
+} from '../../src/utils/notifee';
 // eslint-disable-next-line import/first
 import MyCustomHeader from '../../app/_Tabs/components/MyCustomHeader';
 // eslint-disable-next-line import/first
@@ -411,6 +421,36 @@ describe('home and header accessibility', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/quiz-level');
   });
 
+  it.each([
+    ['mobile', TabIndexMobile],
+    ['tablet', TabIndexTablet],
+  ])(
+    'reminds only players who have not finished the daily on %s',
+    async (_layout, Home) => {
+      mockIsAuthenticated = false;
+      mockDailyChallenge = undefined;
+      const home = await render(<Home />);
+      expect(createStreakReminderNotification).not.toHaveBeenCalled();
+
+      mockDailyChallenge = {isCompleted: false, quizzes: []};
+      await home.rerender(<Home />);
+      expect(createStreakReminderNotification).toHaveBeenCalledTimes(1);
+
+      // The server never sees what a guest finished.
+      mockGuestDaily = JSON.stringify({
+        date: new Date().toISOString().split('T')[0],
+        results: [{quizId: 'quiz-1', isCorrect: true}],
+      });
+      await home.rerender(<Home />);
+      expect(cancelStreakReminderNotification).toHaveBeenCalledTimes(1);
+      expect(createStreakReminderNotification).toHaveBeenCalledTimes(1);
+
+      mockGuestDaily = undefined;
+      mockDailyChallenge = null;
+      mockIsAuthenticated = true;
+    },
+  );
+
   it('announces My header badge and display-name edit controls', async () => {
     const {getByLabelText} = await render(<MyCustomHeader />);
 
@@ -462,7 +502,7 @@ describe('home and header accessibility', () => {
   it('announces the Hall of Fame section with rank and feather context', async () => {
     const {getByLabelText} = await render(<SectionHeader />);
     const hallOfFame = getByLabelText(
-      'Hall of Fame, Who knows the most common sense?, Hyo, 3th, 12 Feathers',
+      'Hall of Fame, Who knows the most common sense?, Hyo, Rank 3, 12 Feathers',
     );
 
     expect(hallOfFame.props.accessible).toBe(true);

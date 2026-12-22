@@ -69,8 +69,7 @@ export const getMyRank = query({
 
     const myRank = await ctx.db
       .query('ranks')
-      .withIndex('by_userId')
-      .filter((q) => q.eq(q.field('userId'), userId))
+      .withIndex('by_userId', (q) => q.eq('userId', userId))
       .first();
 
     if (!myRank) return null;

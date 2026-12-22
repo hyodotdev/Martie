@@ -8,10 +8,7 @@ export const currentUser = query({
       // 로그인되지 않은 경우 null 반환
       if (!userId) return null;
 
-      const user = await ctx.db
-        .query('users')
-        .filter((q) => q.eq(q.field('_id'), userId))
-        .first();
+      const user = await ctx.db.get(userId);
 
       // 사용자를 찾을 수 없는 경우 null 반환
       if (!user?.email) return null;
@@ -59,10 +56,7 @@ export const getUserCategories = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error('Not authenticated');
 
-    const user = await ctx.db
-      .query('users')
-      .filter((q) => q.eq(q.field('_id'), userId))
-      .first();
+    const user = await ctx.db.get(userId);
 
     if (!user?.email) throw new Error('User not found');
 
@@ -87,7 +81,7 @@ export const getBulbCount = query({
 
     const userProfile = await ctx.db
       .query('userProfiles')
-      .filter((q) => q.eq(q.field('userId'), userId))
+      .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
 
     return userProfile?.bulbCount ?? 0;

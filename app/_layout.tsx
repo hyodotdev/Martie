@@ -24,6 +24,7 @@ import ForceUpdateModal from '../src/modals/ForceUpdateModal';
 import FirstQuizModal from '../src/modals/FirstQuizModal';
 import {useOtaUpdate} from '../src/hooks/useOtaUpdate';
 import {useProductAnalytics} from '../src/hooks/useProductAnalytics';
+import {useStorePurchaseRecovery} from '../src/hooks/useStorePurchaseRecovery';
 import {useAlternativeBillingRecovery} from '../src/hooks/useAlternativeBillingRecovery';
 import {
   logEvent,
@@ -50,6 +51,7 @@ import {useFirstQuizModalStore} from '../src/stores/firstQuizModalStore';
 import {useSignInRequireModalStore} from '../src/stores/signInRequireModalStore';
 import {useDisplayNameModalStore} from '../src/stores/displayNameModalState';
 import {useAdConsentStore} from '../src/stores/adConsentStore';
+import {t} from '../src/STRINGS';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -125,6 +127,7 @@ function App(): JSX.Element | null {
       ? 'user-choice-billing'
       : undefined,
   });
+  useStorePurchaseRecovery(connected && pathname !== '/purchase');
   const {checkPremium, isPremium} = useUserStore();
   const {bottom} = useSafeAreaInsets();
   const isMobileAdsReady = useAdConsentStore((state) => state.isMobileAdsReady);
@@ -374,6 +377,9 @@ function App(): JSX.Element | null {
             headerLeft: ({canGoBack}) =>
               canGoBack && (
                 <RectButton
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.back')}
                   hitSlop={{top: 8, left: 8, right: 8, bottom: 8}}
                   onPress={(pointerInside) =>
                     pointerInside && (canGoBack ? back() : replace('/'))

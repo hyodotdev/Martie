@@ -27,6 +27,27 @@ function matches(row: Row, conditions: Condition[]): boolean {
   });
 }
 
+type Operand = unknown | ((row: Row) => unknown);
+type FilterBuilder = {
+  field: (name: string) => (row: Row) => unknown;
+  eq: (a: Operand, b: Operand) => (row: Row) => boolean;
+  neq: (a: Operand, b: Operand) => (row: Row) => boolean;
+  and: (...parts: ((row: Row) => boolean)[]) => (row: Row) => boolean;
+};
+
+const valueOf = (operand: Operand, row: Row): unknown =>
+  typeof operand === 'function' ? operand(row) : operand;
+
+const filterBuilder: FilterBuilder = {
+  field: (name) => (row) => row[name],
+  eq: (a, b) => (row) => valueOf(a, row) === valueOf(b, row),
+  neq: (a, b) => (row) => valueOf(a, row) !== valueOf(b, row),
+  and:
+    (...parts) =>
+    (row) =>
+      parts.every((part) => part(row)),
+};
+
 export type ScheduledCall = {runAt: number; args: Record<string, unknown>};
 
 export function createFakeCtx() {
@@ -48,9 +69,13 @@ export function createFakeCtx() {
 
   const query = (name: string) => {
     const conditions: Condition[] = [];
+    const filters: ((row: Row) => boolean)[] = [];
     let descending = false;
     const results = () => {
-      const rows = table(name).filter((row) => matches(row, conditions));
+      const rows = table(name).filter(
+        (row) =>
+          matches(row, conditions) && filters.every((filter) => filter(row)),
+      );
       return descending ? [...rows].reverse() : rows;
     };
     const chain = {
@@ -63,6 +88,10 @@ export function createFakeCtx() {
           lte: (field, value) => (conditions.push({field, op: 'lte', value}), builder),
         };
         build?.(builder);
+        return chain;
+      },
+      filter: (build: (q: FilterBuilder) => (row: Row) => boolean) => {
+        filters.push(build(filterBuilder));
         return chain;
       },
       order: (order: 'asc' | 'desc') => {

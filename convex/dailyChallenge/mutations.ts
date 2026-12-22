@@ -4,10 +4,11 @@ import {getAuthUserId} from '../utils/auth';
 import {enqueueForReview} from '../reviewQueue/helpers';
 import {awardFeather} from '../feather/helpers';
 import {
+  isWithinDailyGrace,
+  streakDayBefore,
   streakDayEnd,
   streakDayStart,
   streakToday,
-  streakYesterday,
 } from '../utils/streakDate';
 import {displayedOptions, isCorrectOption} from '../quizResult/grading';
 
@@ -143,15 +144,42 @@ export const completeDailyChallenge = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) return;
 
-    const today = streakToday();
+    const challengeOn = (date: string) =>
+      ctx.db
+        .query('dailyChallenges')
+        .withIndex('by_date', (q) => q.eq('date', date))
+        .first();
 
-    // 오늘의 챌린지 확인
-    const dailyChallenge = await ctx.db
-      .query('dailyChallenges')
-      .withIndex('by_date', (q) => q.eq('date', today))
-      .first();
+    // `today` is the day the results count for. Someone still answering when
+    // the UTC day changed hands in yesterday's questions.
+    let today = streakToday();
+    let dailyChallenge = await challengeOn(today);
+    const isLateHandIn =
+      isWithinDailyGrace() &&
+      submittedResults.length > 0 &&
+      !submittedResults.every((r) =>
+        dailyChallenge?.quizIds.includes(r.quizId),
+      );
+    if (isLateHandIn) {
+      const previousDay = streakDayBefore(today);
+      const previous = await challengeOn(previousDay);
+      if (
+        previous &&
+        submittedResults.every((r) => previous.quizIds.includes(r.quizId))
+      ) {
+        today = previousDay;
+        dailyChallenge = previous;
+      }
+    }
 
     if (!dailyChallenge) throw new Error('No daily challenge found for today');
+
+    // Late results are stamped inside their own day, so today's quiz stays
+    // open.
+    const completedAt =
+      today === streakToday()
+        ? new Date().toISOString()
+        : `${today}T23:59:59.999Z`;
 
     // 이미 오늘 데일리 퀴즈를 풀었는지 확인
     const existingDailyResults = await ctx.db
@@ -224,7 +252,6 @@ export const completeDailyChallenge = mutation({
 
       if (result.isCorrect) {
         correctCount++;
-        await awardFeather(ctx, result.quizId, userId);
       }
 
       await ctx.db.insert('quizResults', {
@@ -235,9 +262,14 @@ export const completeDailyChallenge = mutation({
         selectedOptionIndex: result.selectedOptionIndex,
         timeSpentMs: result.timeSpentMs,
         level: quiz.level,
-        createdAt: new Date().toISOString(),
+        createdAt: completedAt,
         isDaily: true,
       });
+
+      // Counts earlier correct answers, so it runs after the insert.
+      if (result.isCorrect) {
+        await awardFeather(ctx, result.quizId, userId);
+      }
 
       // rankCategories 업데이트
       const existingRankCategory = await ctx.db
@@ -313,7 +345,7 @@ export const completeDailyChallenge = mutation({
       'continued' | 'first' | 'broken' | 'freeze_used' | 'same_day' | undefined;
 
     if (userProfile) {
-      const yesterday = streakYesterday();
+      const yesterday = streakDayBefore(today);
 
       const lastStreakDate = userProfile.lastStreakDate;
       const currentStreak = userProfile.currentStreak ?? 0;
@@ -322,7 +354,7 @@ export const completeDailyChallenge = mutation({
 
       let newStreak: number;
 
-      if (lastStreakDate === today) {
+      if (lastStreakDate && lastStreakDate >= today) {
         // 이미 오늘 완료 → 변동 없음
         newStreak = currentStreak;
         streakOutcome = 'same_day';
@@ -353,7 +385,8 @@ export const completeDailyChallenge = mutation({
       await ctx.db.patch(userProfile._id, {
         currentStreak: newStreak,
         longestStreak: Math.max(longestStreak, newStreak),
-        lastStreakDate: today,
+        lastStreakDate:
+          lastStreakDate && lastStreakDate > today ? lastStreakDate : today,
       });
     }
 
