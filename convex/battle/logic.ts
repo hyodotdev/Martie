@@ -180,12 +180,13 @@ export function decideOutcome(score: BattleScore): BattleOutcome {
   return score.hostCorrectMs < score.guestCorrectMs ? 'host' : 'guest';
 }
 
-/** Both stake one bulb; the winner takes the pot and a draw refunds. */
-export function payout(outcome: BattleOutcome): Record<BattleRole, number> {
-  const pot = BATTLE_STAKE_BULBS * 2;
-  if (outcome === 'draw') {
-    return {host: BATTLE_STAKE_BULBS, guest: BATTLE_STAKE_BULBS};
-  }
+/** Both stake the same; the winner takes the pot and a draw refunds. */
+export function payout(
+  outcome: BattleOutcome,
+  stake: number = BATTLE_STAKE_BULBS,
+): Record<BattleRole, number> {
+  const pot = stake * 2;
+  if (outcome === 'draw') return {host: stake, guest: stake};
   return outcome === 'host' ? {host: pot, guest: 0} : {host: 0, guest: pot};
 }
 

@@ -62,6 +62,7 @@
       "tooLate": "늦었어요!"
     },
     "firstMeeting": "첫 대결이에요!",
+    "friendly": "친선 대결",
     "go": "시작!",
     "goHome": "홈으로",
     "headToHeadTitle": "{{name}}님과의 상대 전적",
@@ -99,6 +100,7 @@
     "myRecord": "내 전적",
     "noHistory": "아직 대결 기록이 없어요. 친구에게 도전해 보세요!",
     "noRivals": "아직 라이벌이 없어요. 첫 상대가 여기에 나타나요.",
+    "noStake": "이번 판은 전구를 걸지 않아요.",
     "nobodyCorrect": "아무도 못 맞혔어요.",
     "notReady": "준비 중",
     "offline": "오프라인",

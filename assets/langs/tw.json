@@ -62,6 +62,7 @@
       "tooLate": "太慢了！"
     },
     "firstMeeting": "第一次對戰！",
+    "friendly": "友誼賽",
     "go": "開始！",
     "goHome": "回首頁",
     "headToHeadTitle": "與 {{name}} 的對戰紀錄",
@@ -99,6 +100,7 @@
     "myRecord": "我的戰績",
     "noHistory": "還沒有對決紀錄，挑戰朋友吧！",
     "noRivals": "還沒有對手。第一位對手會出現在這裡。",
+    "noStake": "這場對戰不會下注燈泡。",
     "nobodyCorrect": "沒有人答對。",
     "notReady": "尚未準備",
     "offline": "離線",

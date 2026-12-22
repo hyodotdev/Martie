@@ -11,6 +11,7 @@ import {
   getProfile,
   getRivalRecord,
   getRound,
+  matchStake,
 } from './helpers';
 import {
   BATTLE_STAKE_BULBS,
@@ -187,7 +188,16 @@ export const getRoom = query({
         battle.guestReady,
         battle.guestSeenAt,
       ),
-      stake: BATTLE_STAKE_BULBS,
+      // Before the start this is what the match would be played for.
+      stake:
+        battle.status === 'waiting'
+          ? matchStake(
+              await getProfile(ctx, battle.hostUserId),
+              battle.guestUserId
+                ? await getProfile(ctx, battle.guestUserId)
+                : null,
+            )
+          : (battle.stake ?? BATTLE_STAKE_BULBS),
       launchAt:
         battle.status === 'waiting' && battle.hostReady && battle.guestReady
           ? (battle.launchAt ?? null)

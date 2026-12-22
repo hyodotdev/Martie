@@ -1,7 +1,6 @@
 import {Typography, useCPK} from 'cpk-ui';
 import {styled, css} from 'kstyled';
 import {
-  BATTLE_STAKE_BULBS,
   otherRole,
   type BattleRole,
 } from '../../../convex/battle/logic';
@@ -46,9 +45,11 @@ export default function BattleResult({
   const opponentLeft =
     room.endReason === 'forfeit' && room.forfeitedBy === otherRole(myRole);
 
-  const headline =
-    result === 'win'
-      ? t('battle.resultWin', {count: BATTLE_STAKE_BULBS * 2})
+  const isFriendly = room.stake === 0;
+  const headline = isFriendly
+    ? t('battle.noStake')
+    : result === 'win'
+      ? t('battle.resultWin', {count: room.stake * 2})
       : result === 'loss'
         ? t('battle.resultLoss')
         : t('battle.resultDraw');
@@ -65,9 +66,9 @@ export default function BattleResult({
         : t('battle.mcDraw');
   const bulbDelta =
     result === 'win'
-      ? `+${BATTLE_STAKE_BULBS * 2}`
+      ? `+${room.stake * 2}`
       : result === 'draw'
-        ? `+${BATTLE_STAKE_BULBS}`
+        ? `+${room.stake}`
         : '0';
 
   return (
@@ -106,26 +107,28 @@ export default function BattleResult({
           >
             {headline}
           </Typography.Body1>
-          <Sticker
-            offset={2}
-            radius={12}
-            style={{transform: [{rotate: '-3deg'}]}}
-            faceStyle={{
-              borderWidth: 1.5,
-              paddingHorizontal: 14,
-              paddingVertical: 4,
-              backgroundColor: CREAM,
-            }}
-          >
-            <Typography.Body2
-              style={css`
-                color: ${INK};
-                font-weight: 900;
-              `}
+          {isFriendly ? null : (
+            <Sticker
+              offset={2}
+              radius={12}
+              style={{transform: [{rotate: '-3deg'}]}}
+              faceStyle={{
+                borderWidth: 1.5,
+                paddingHorizontal: 14,
+                paddingVertical: 4,
+                backgroundColor: CREAM,
+              }}
             >
-              💡 {bulbDelta}
-            </Typography.Body2>
-          </Sticker>
+              <Typography.Body2
+                style={css`
+                  color: ${INK};
+                  font-weight: 900;
+                `}
+              >
+                💡 {bulbDelta}
+              </Typography.Body2>
+            </Sticker>
+          )}
         </HeroBody>
       </Sticker>
       {result !== 'draw' &&

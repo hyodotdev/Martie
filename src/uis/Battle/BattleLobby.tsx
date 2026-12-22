@@ -18,7 +18,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   BATTLE_PRESENCE_STALE_MS,
-  BATTLE_STAKE_BULBS,
   type BattleRole,
 } from '../../../convex/battle/logic';
 import {t} from '../../STRINGS';
@@ -320,7 +319,9 @@ export default function BattleLobby({
                   font-weight: 900;
                 `}
               >
-                {t('battle.potLabel', {pot: room.stake * 2})}
+                {room.stake === 0
+                  ? t('battle.friendly')
+                  : t('battle.potLabel', {pot: room.stake * 2})}
               </Typography.Body4>
             </Sticker>
           </ArenaHeader>
@@ -385,7 +386,9 @@ export default function BattleLobby({
             opacity: 0.7;
           `}
         >
-          {t('battle.readyHint', {stake: BATTLE_STAKE_BULBS})}
+          {room.stake === 0
+            ? t('battle.noStake')
+            : t('battle.readyHint', {stake: room.stake})}
         </Typography.Body3>
       ) : null}
 

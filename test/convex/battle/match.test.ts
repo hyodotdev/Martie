@@ -742,9 +742,15 @@ describe('battle lobby', () => {
       isPremium: true,
       premiumExpiration: clock + 60_000,
     });
-    await openMatch();
-    expect(battle().status).toBe('playing');
+    const code = await openMatch();
+    expect(battle()).toMatchObject({status: 'playing', stake: 0});
+    await expect(call.getRoom(ctx, {code})).resolves.toMatchObject({stake: 0});
+    // Nothing went in, so nothing comes out: neither side gains or loses.
+    as(GUEST);
+    await call.leave(ctx, {code});
+    expect(battle().outcome).toBe('host');
     expect(profile(HOST).bulbCount).toBe(0);
+    expect(profile(GUEST).bulbCount).toBe(3);
 
     await ctx.db.patch(profile(HOST)._id, {premiumExpiration: clock - 1});
     as(HOST);

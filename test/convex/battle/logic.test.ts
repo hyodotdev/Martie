@@ -166,6 +166,13 @@ describe('records', () => {
   });
 });
 
+describe('a match without a stake', () => {
+  it('pays nobody', () => {
+    expect(payout('host', 0)).toEqual({host: 0, guest: 0});
+    expect(payout('draw', 0)).toEqual({host: 0, guest: 0});
+  });
+});
+
 describe('checkJoin', () => {
   const now = 100_000;
   const open = {status: 'waiting' as const, hostUserId: 'h', hostSeenAt: now};

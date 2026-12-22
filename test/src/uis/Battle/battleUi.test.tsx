@@ -251,6 +251,27 @@ describe('BattleResult', () => {
   });
 });
 
+describe('a match without a stake', () => {
+  it('promises no bulbs on the result', async () => {
+    await render(
+      createTestElement(
+        <BattleResult
+          room={room({status: 'finished', outcome: 'host', round: null, stake: 0})}
+          myRole="host"
+          isBusy={false}
+          onRematch={jest.fn()}
+          onJoinRematch={jest.fn()}
+          onHome={jest.fn()}
+        />,
+      ),
+    );
+    expect(
+      await screen.findByText('No bulbs are at stake in this match.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/💡/)).toBeNull();
+  });
+});
+
 describe('tie-break note', () => {
   it('explains a level score only when the match was played out', async () => {
     const finished = (overrides: Partial<BattleRoom>) =>
