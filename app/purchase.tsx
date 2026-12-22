@@ -1387,6 +1387,8 @@ function PurchaseWrapper() {
   }, [setPurchaseLoading]);
 
   useEffect(() => {
+    // A payment may still be in flight, so its buyer stays recorded.
+    addedAmazonBuyer.current = null;
     finishPurchaseAttempt();
   }, [currentUserId, isAuthenticated, finishPurchaseAttempt]);
 
@@ -1487,7 +1489,13 @@ function PurchaseWrapper() {
           return;
         }
         if (isAmazonPurchase(entitlement)) {
-          if (getAmazonBuyers(productId).some((id) => id !== currentUserId))
+          const buyers = getAmazonBuyers(productId);
+          const isBuyerAskingAgain =
+            !!currentUserId &&
+            buyers.includes(currentUserId) &&
+            currentPurchaseProductId.current === productId &&
+            !addedAmazonBuyer.current;
+          if (!isBuyerAskingAgain && buyers.some((id) => id !== currentUserId))
             throw new Error(t('purchase.tryAgainLater'));
           await verifyAmazonPurchase({
             productId,
@@ -1495,6 +1503,7 @@ function PurchaseWrapper() {
             amount: 0,
             currency: DEFAULT_RESTORED_PURCHASE_CURRENCY,
           });
+          clearAmazonBuyers(productId);
           recordedSubscriptionTransactionIds.current.add(dedupeKey);
           return;
         }
@@ -1910,7 +1919,10 @@ function PurchaseWrapper() {
               : [...bulbPackSkus, CERTIFIED_BADGE_SKU].includes(p.productId),
           );
           for (const m of matches)
-            await recoverStorePurchase(m, {isPlayerAsking: true});
+            await recoverStorePurchase(m, {
+              isPlayerAsking: true,
+              wasBuyerBefore: !addedAmazonBuyer.current,
+            });
           if (matches.some((m) => m.productId === CERTIFIED_BADGE_SKU)) {
             Alert.alert(
               t('purchase.thankYou'),
@@ -2157,7 +2169,10 @@ function PurchaseWrapper() {
               const purchases = await getAvailablePurchasesFromStore();
               const existing = purchases.find((p) => p.productId === productId);
               if (existing) {
-                await recoverStorePurchase(existing, {isPlayerAsking: true});
+                await recoverStorePurchase(existing, {
+                  isPlayerAsking: true,
+                  wasBuyerBefore: !addedAmazonBuyer.current,
+                });
                 Alert.alert('Previous Purchase Restored', 'Please try again.');
               } else {
                 Alert.alert('Product Already Owned', 'Please try again later.');
@@ -2485,7 +2500,10 @@ function PurchaseWrapper() {
             (p) => p.productId === CERTIFIED_BADGE_SKU,
           );
           if (existing) {
-            await recoverStorePurchase(existing, {isPlayerAsking: true});
+            await recoverStorePurchase(existing, {
+              isPlayerAsking: true,
+              wasBuyerBefore: !addedAmazonBuyer.current,
+            });
             syncCertifiedBadgeOwnership(true);
             Alert.alert(
               t('purchase.thankYou'),

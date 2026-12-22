@@ -126,7 +126,7 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
   const recoverStorePurchase = useCallback(
     async (
       purchase: Purchase,
-      {isPlayerAsking = false} = {},
+      {isPlayerAsking = false, wasBuyerBefore = false} = {},
     ): Promise<void> => {
       // Unpaid: the store delivers it again once the payment clears.
       if (purchase.purchaseState === 'pending') return;
@@ -146,7 +146,10 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
           const isMine =
             buyers.length === 0
               ? isPlayerAsking
-              : buyers.every((buyer) => buyer === userId);
+              : buyers.every((buyer) => buyer === userId) ||
+                // Records can outlive their attempt. Someone recorded before
+                // this tap may claim it, or the payer could never recover it.
+                (isPlayerAsking && wasBuyerBefore && buyers.includes(userId));
           if (!isMine) throw new Error('Purchase buyer is not this account');
           ({bulbsGranted} = await verifyAmazonPurchase({
             productId,
