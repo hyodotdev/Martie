@@ -1359,10 +1359,14 @@ function PurchaseWrapper() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [didTryCatalog, setDidTryCatalog] = useState(false);
   const [badgeOwnedInStore, setBadgeOwned] = useState(() => hasCertifiedBadge);
-  // Amazon lists a paid badge before the server granted it. While a buyer is
-  // recorded it is still open, and tapping is how that buyer can claim it.
+  // Amazon lists a paid badge before the server granted it. While this account
+  // is a recorded buyer it is still open, and tapping is how to claim it.
   const badgeOwned =
-    badgeOwnedInStore && getAmazonBuyers(CERTIFIED_BADGE_SKU).length === 0;
+    badgeOwnedInStore &&
+    !(
+      currentUserId &&
+      getAmazonBuyers(CERTIFIED_BADGE_SKU).includes(currentUserId)
+    );
   const [isCheckingEntitlements, setIsCheckingEntitlements] = useState(
     () => isPlatformSupported && !SHOW_PAYMENT_TEST_TOOLS,
   );

@@ -819,4 +819,13 @@ describe('Amazon buyer records', () => {
     expect(getAmazonBuyers(CERTIFIED_BADGE_SKU)).toEqual([]);
     expect(screen().badgeOwned).toBe(true);
   });
+
+  it('keeps the badge owned when only another account has it open', async () => {
+    addAmazonBuyer(CERTIFIED_BADGE_SKU, 'user-b');
+    mockAvailablePurchases = [{...receipt, productId: CERTIFIED_BADGE_SKU}];
+    await act(async () => renderer.update(<PurchaseWrapper />));
+    mockAvailablePurchases = [];
+    clearAmazonBuyers(CERTIFIED_BADGE_SKU);
+    expect(screen().badgeOwned).toBe(true);
+  });
 });
