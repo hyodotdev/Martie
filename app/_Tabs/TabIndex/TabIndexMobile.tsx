@@ -88,15 +88,6 @@ export default function TabIndexMobile(): JSX.Element {
   const myLeague = useQuery(api.league.queries.getMyLeague);
   const joinLeague = useMutation(api.league.mutations.joinLeague);
 
-  // 스트릭 리마인더 알림 등록/취소
-  useEffect(() => {
-    if (dailyChallenge?.isCompleted) {
-      cancelStreakReminderNotification();
-    } else {
-      createStreakReminderNotification();
-    }
-  }, [dailyChallenge?.isCompleted]);
-
   // 데일리 체크인
   useDailyCheckIn({
     claimDailyCheckIn,
@@ -117,6 +108,15 @@ export default function TabIndexMobile(): JSX.Element {
     : [];
   const isDailyCompleted =
     dailyChallenge?.isCompleted || guestDailyResults.length > 0;
+
+  // 스트릭 리마인더 알림 등록/취소
+  const isDailyLoaded = dailyChallenge !== undefined;
+  useEffect(() => {
+    if (!isDailyLoaded) return;
+    if (isDailyCompleted) void cancelStreakReminderNotification();
+    else void createStreakReminderNotification();
+  }, [isDailyCompleted, isDailyLoaded]);
+
   const dailyUserResults = guestDailyResults.length
     ? guestDailyResults
     : (dailyChallenge?.userResults ?? []);

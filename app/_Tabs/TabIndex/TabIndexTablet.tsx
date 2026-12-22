@@ -86,15 +86,6 @@ export default function TabIndexTablet(): JSX.Element {
     (state) => state.setVisible,
   );
 
-  // 스트릭 리마인더 알림
-  useEffect(() => {
-    if (dailyChallenge?.isCompleted) {
-      cancelStreakReminderNotification();
-    } else {
-      createStreakReminderNotification();
-    }
-  }, [dailyChallenge?.isCompleted]);
-
   // 데일리 체크인
   useDailyCheckIn({
     claimDailyCheckIn,
@@ -115,6 +106,15 @@ export default function TabIndexTablet(): JSX.Element {
     : [];
   const isDailyCompleted =
     dailyChallenge?.isCompleted || guestDailyResults.length > 0;
+
+  // 스트릭 리마인더 알림
+  const isDailyLoaded = dailyChallenge !== undefined;
+  useEffect(() => {
+    if (!isDailyLoaded) return;
+    if (isDailyCompleted) void cancelStreakReminderNotification();
+    else void createStreakReminderNotification();
+  }, [isDailyCompleted, isDailyLoaded]);
+
   const dailyUserResults = guestDailyResults.length
     ? guestDailyResults
     : (dailyChallenge?.userResults ?? []);

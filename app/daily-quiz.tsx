@@ -63,6 +63,8 @@ type DailyResult = {
 type FinishRouteParams = {
   correctCount: number;
   totalTimeMs: number;
+  challengeNumber?: number;
+  categoryName?: string;
 };
 
 function DailyQuizPage(): JSX.Element {
@@ -200,6 +202,8 @@ function DailyQuizPage(): JSX.Element {
             totalQuestions: DAILY_QUIZ_COUNT.toString(),
             totalTimeMs: finishRouteParams.totalTimeMs.toString(),
             returnToHome: 'true',
+            challengeNumber: finishRouteParams.challengeNumber?.toString(),
+            categoryName: finishRouteParams.categoryName,
           },
         });
       }, 80);
@@ -431,13 +435,20 @@ function DailyQuizPage(): JSX.Element {
       sessionDurationMs: Date.now() - startedAt,
     });
 
-    setFinishRouteParams({correctCount, totalTimeMs});
+    setFinishRouteParams({
+      correctCount,
+      totalTimeMs,
+      challengeNumber: dailyChallenge?.challengeNumber,
+      categoryName: dailyCategoryName,
+    });
   }, [
     stopQuizAudio,
     results,
     isAuthenticated,
     completeDailyChallenge,
+    dailyChallenge?.challengeNumber,
     dailyChallenge?.date,
+    dailyCategoryName,
     isFirstTime,
     startedAt,
   ]);

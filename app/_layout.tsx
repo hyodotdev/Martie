@@ -127,7 +127,7 @@ function App(): JSX.Element | null {
       ? 'user-choice-billing'
       : undefined,
   });
-  useStorePurchaseRecovery(connected);
+  useStorePurchaseRecovery(connected && pathname !== '/purchase');
   const {checkPremium, isPremium} = useUserStore();
   const {bottom} = useSafeAreaInsets();
   const isMobileAdsReady = useAdConsentStore((state) => state.isMobileAdsReady);

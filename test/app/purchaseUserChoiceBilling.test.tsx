@@ -2,8 +2,12 @@ import React from 'react';
 import {act, create, type ReactTestRenderer} from 'react-test-renderer';
 import {Alert, Platform} from 'react-native';
 import {useIAP} from '../../src/utils/iap';
+import {processingPurchases} from '../../src/hooks/useStorePurchaseRecovery';
 import PurchaseWrapper from '../../app/purchase';
-import {BULB_PACK_SKUS} from '../../src/utils/iapEntitlements';
+import {
+  BULB_PACK_SKUS,
+  getPurchaseRecordTransactionId,
+} from '../../src/utils/iapEntitlements';
 import type {Purchase, UserChoiceBillingDetails} from 'expo-iap';
 import type {FunctionReference} from 'convex/server';
 
@@ -641,4 +645,16 @@ it('still checks owned purchases when the catalog fails to load', async () => {
   mockIsAuthenticated = true;
   await act(async () => renderer.update(<PurchaseWrapper />));
   expect(mockGetPurchases).toHaveBeenCalled();
+});
+
+it('frees the buy buttons when the recovery already holds the purchase', async () => {
+  await act(async () => screen().onBuyBulbs(BULB_PACK_SKUS[0]));
+  processingPurchases.add(getPurchaseRecordTransactionId(googlePurchase));
+  await act(async () => {
+    await mockOptions.onPurchaseSuccess?.(googlePurchase);
+  });
+  processingPurchases.clear();
+  expect(mockVerify).not.toHaveBeenCalled();
+  await act(async () => screen().onBuyBulbs(BULB_PACK_SKUS[0]));
+  expect(mockRequestPurchase).toHaveBeenCalledTimes(2);
 });

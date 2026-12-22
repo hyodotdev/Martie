@@ -88,6 +88,7 @@ import PaymentTestBanner, {
   type TestBannerMode,
 } from '../src/components/payment/PaymentTestBanner';
 import {useSignInRequireModalStore} from '../src/stores/signInRequireModalStore';
+import {forgetAmazonBuyer, rememberAmazonBuyer} from '../src/utils/amazonBuyer';
 import {
   listUnfinishedPurchases,
   processingPurchases,
@@ -1341,10 +1342,12 @@ function PurchaseWrapper() {
   } | null>(null);
   const handledUserChoiceTokens = useRef<Set<string>>(new Set());
   const handledPurchaseTransactionIds = useRef<Set<string>>(new Set());
+  const ownTransactionId = useRef<string | null>(null);
   const recordedSubscriptionTransactionIds = useRef<Set<string>>(new Set());
 
   const [isLoading, setIsLoading] = useState(false);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const [didTryCatalog, setDidTryCatalog] = useState(false);
   const [badgeOwned, setBadgeOwned] = useState(() => hasCertifiedBadge);
   const [isCheckingEntitlements, setIsCheckingEntitlements] = useState(
     () => isPlatformSupported && !SHOW_PAYMENT_TEST_TOOLS,
@@ -1492,10 +1495,12 @@ function PurchaseWrapper() {
       handledPurchaseErrorKeys.current.clear();
       currentPurchaseProductId.current = productId;
       lastPurchaseProductId.current = productId;
+      if (currentUserId && getAndroidSubscriptionStore() === 'amazon')
+        rememberAmazonBuyer(productId, currentUserId);
       setPurchaseLoading(true);
       return true;
     },
-    [setPurchaseLoading],
+    [currentUserId, setPurchaseLoading],
   );
 
   const findOwnedSubscription = useCallback(
@@ -1657,7 +1662,7 @@ function PurchaseWrapper() {
       }
       let transactionId: string | null = null;
       let startedProcessingTransaction = false;
-      let skippedDuplicateTransaction = false;
+      let isAlreadyHandledHere = false;
       let purchaseCompleted = false;
 
       try {
@@ -1671,11 +1676,14 @@ function PurchaseWrapper() {
           processingPurchases.has(transactionId) ||
           handledPurchaseTransactionIds.current.has(transactionId)
         ) {
-          skippedDuplicateTransaction = true;
+          // The recovery may hold it instead of this handler. Then nothing else
+          // ends the attempt, and the buy buttons would stay disabled.
+          isAlreadyHandledHere = ownTransactionId.current === transactionId;
           return;
         }
 
         processingPurchases.add(transactionId);
+        ownTransactionId.current = transactionId;
         startedProcessingTransaction = true;
 
         if (Platform.OS === 'ios' || isGooglePurchase(purchase)) {
@@ -1751,6 +1759,7 @@ function PurchaseWrapper() {
           currency,
         });
         await finishTransaction({purchase, isConsumable});
+        if (currentUserId) forgetAmazonBuyer(productId, currentUserId);
         if (!result.alreadyRecorded) {
           logEvent('purchase_recorded', {
             productId,
@@ -1802,6 +1811,7 @@ function PurchaseWrapper() {
       } finally {
         if (startedProcessingTransaction && transactionId) {
           processingPurchases.delete(transactionId);
+          ownTransactionId.current = null;
           if (purchaseCompleted)
             handledPurchaseTransactionIds.current.add(transactionId);
           if (handledPurchaseTransactionIds.current.size > 50) {
@@ -1813,7 +1823,7 @@ function PurchaseWrapper() {
             }
           }
         }
-        if (!skippedDuplicateTransaction) {
+        if (!isAlreadyHandledHere) {
           finishPurchaseAttempt();
         }
       }
@@ -1826,6 +1836,8 @@ function PurchaseWrapper() {
       // Suppress alert when user cancels; just log and clear loading
       if (isUserCancelledPurchaseError(error)) {
         console.log('[useIAP] User cancelled purchase');
+        if (currentUserId && currentPurchaseProductId.current)
+          forgetAmazonBuyer(currentPurchaseProductId.current, currentUserId);
         finishPurchaseAttempt();
         return;
       }
@@ -1859,7 +1871,8 @@ function PurchaseWrapper() {
               ? p.productId === productId
               : [...bulbPackSkus, CERTIFIED_BADGE_SKU].includes(p.productId),
           );
-          for (const m of matches) await recoverStorePurchase(m);
+          for (const m of matches)
+            await recoverStorePurchase(m, {isPlayerAsking: true});
           if (matches.some((m) => m.productId === CERTIFIED_BADGE_SKU)) {
             Alert.alert(
               t('purchase.thankYou'),
@@ -1902,7 +1915,9 @@ function PurchaseWrapper() {
       if (Platform.OS === 'ios') {
         void listUnfinishedPurchases()
           .then((purchases) =>
-            Promise.allSettled(purchases.map(recoverStorePurchase)),
+            Promise.allSettled(
+              purchases.map((purchase) => recoverStorePurchase(purchase)),
+            ),
           )
           .catch(() => undefined);
       }
@@ -1920,6 +1935,7 @@ function PurchaseWrapper() {
         console.error('Error loading the product catalog:', error);
       }
       if (cancelled) return;
+      setDidTryCatalog(true);
       try {
         await getAvailablePurchases();
         if (cancelled) return;
@@ -2098,7 +2114,7 @@ function PurchaseWrapper() {
               const purchases = await getAvailablePurchasesFromStore();
               const existing = purchases.find((p) => p.productId === productId);
               if (existing) {
-                await recoverStorePurchase(existing);
+                await recoverStorePurchase(existing, {isPlayerAsking: true});
                 Alert.alert('Previous Purchase Restored', 'Please try again.');
               } else {
                 Alert.alert('Product Already Owned', 'Please try again later.');
@@ -2426,7 +2442,7 @@ function PurchaseWrapper() {
             (p) => p.productId === CERTIFIED_BADGE_SKU,
           );
           if (existing) {
-            await recoverStorePurchase(existing);
+            await recoverStorePurchase(existing, {isPlayerAsking: true});
             syncCertifiedBadgeOwnership(true);
             Alert.alert(
               t('purchase.thankYou'),
@@ -2769,6 +2785,7 @@ function PurchaseWrapper() {
     !SHOW_PAYMENT_TEST_TOOLS &&
     !__DEV__ &&
     connected &&
+    didTryCatalog &&
     !isCheckingEntitlements &&
     products.length === 0
   ) {

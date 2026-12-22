@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useRef} from 'react';
-import {Platform} from 'react-native';
+import {AppState, Platform} from 'react-native';
 import {toast} from '@backpackapp-io/react-native-toast';
 import {useAction, useConvexAuth, useQuery} from 'convex/react';
 import {api} from '../../convex/_generated/api';
@@ -23,6 +23,7 @@ import {
   type PurchaseLike,
 } from '../utils/iapEntitlements';
 import {logEvent} from '../utils/analytics';
+import {forgetAmazonBuyer, getAmazonBuyer} from '../utils/amazonBuyer';
 
 /**
  * Transactions being confirmed right now, shared by the launch recovery and
@@ -119,7 +120,10 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
   );
 
   const recoverStorePurchase = useCallback(
-    async (purchase: Purchase): Promise<void> => {
+    async (
+      purchase: Purchase,
+      {isPlayerAsking = false} = {},
+    ): Promise<void> => {
       // Unpaid: the store delivers it again once the payment clears.
       if (purchase.purchaseState === 'pending') return;
       const transactionId = getPurchaseRecordTransactionId(purchase);
@@ -134,6 +138,10 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
         } else if (isGooglePurchase(purchase)) {
           ({bulbsGranted} = await completeGooglePurchase(purchase, productId));
         } else if (userId && isAmazonPurchase(purchase)) {
+          const buyer = getAmazonBuyer(productId);
+          const isMine =
+            buyer === userId || (buyer === undefined && isPlayerAsking);
+          if (!isMine) throw new Error('Purchase buyer is not this account');
           ({bulbsGranted} = await verifyAmazonPurchase({
             productId,
             ...getAmazonReceipt(purchase, transactionId),
@@ -149,6 +157,7 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
           purchase,
           isConsumable: BULB_PACK_SKUS.includes(productId),
         });
+        if (userId) forgetAmazonBuyer(productId, userId);
         if (bulbsGranted > 0) {
           toast.success(t('purchase.purchaseComplete', {count: bulbsGranted}));
         }
@@ -178,9 +187,12 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
 
 /**
  * Grants purchases that were paid but never confirmed, for example when the
- * app closed or lost its connection right after the payment.
+ * app closed or lost its connection right after the payment. Looks again when
+ * the app returns to the foreground, since a slow payment can clear meanwhile.
+ * Keep it disabled on the purchase screen, which confirms its own purchases:
+ * closing the store sheet also counts as returning to the foreground.
  */
-export function useStorePurchaseRecovery(connected: boolean): void {
+export function useStorePurchaseRecovery(enabled: boolean): void {
   const {isAuthenticated} = useConvexAuth();
   const user = useQuery(
     api.user.queries.currentUser,
@@ -190,7 +202,7 @@ export function useStorePurchaseRecovery(connected: boolean): void {
   const {recoverStorePurchase} = useStorePurchaseCompletion(userId);
 
   useEffect(() => {
-    if (!connected || !userId) return;
+    if (!enabled || !userId) return;
     let cancelled = false;
     const recover = async (): Promise<void> => {
       for (const purchase of await listUnfinishedPurchases()) {
@@ -203,9 +215,16 @@ export function useStorePurchaseRecovery(connected: boolean): void {
         }
       }
     };
-    void recover().catch(() => logEvent('store_purchase_recovery_pending'));
+    const start = () => {
+      void recover().catch(() => logEvent('store_purchase_recovery_pending'));
+    };
+    start();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') start();
+    });
     return () => {
       cancelled = true;
+      subscription.remove();
     };
-  }, [connected, recoverStorePurchase, userId]);
+  }, [enabled, recoverStorePurchase, userId]);
 }

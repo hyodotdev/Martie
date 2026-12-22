@@ -47,6 +47,8 @@ function joinAccessibilityLabel(parts: string[]): string {
 function DailyResultPage(): JSX.Element {
   const {theme} = useCPK();
   const params = useLocalSearchParams<{
+    categoryName?: string;
+    challengeNumber?: string;
     correctCount?: string;
     returnToHome?: string;
     totalQuestions?: string;
@@ -69,8 +71,9 @@ function DailyResultPage(): JSX.Element {
     language: quizLang,
   });
 
-  // 오늘 카테고리의 블로그 글
-  const categoryName = dailyChallenge?.category?.name;
+  // 오늘 카테고리의 블로그 글. The quiz passes its own category and number: when
+  // it ends after the day changed, `getToday` is already the next quiz.
+  const categoryName = params.categoryName ?? dailyChallenge?.category?.name;
   const relatedArticle = useQuery(
     api.article.queries.getByCategory,
     categoryName ? {categoryName} : 'skip',
@@ -91,7 +94,9 @@ function DailyResultPage(): JSX.Element {
     shouldReplaceHomeOnReturn,
   });
   const currentStreak = currentUser?.currentStreak ?? 0;
-  const challengeNumber = dailyChallenge?.challengeNumber ?? 0;
+  const challengeNumber = params.challengeNumber
+    ? parseInt(params.challengeNumber, 10)
+    : (dailyChallenge?.challengeNumber ?? 0);
 
   const isGoodScore = correctCount >= 3;
   const wrongCount = Math.max(0, totalQuestions - correctCount);

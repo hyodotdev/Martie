@@ -31,11 +31,7 @@ type NotificationArgs = {
 };
 
 export type NotiPermissionSource =
-  | 'onboarding'
-  | 'settings'
-  | 'd2_retry'
-  | 'd3_retry'
-  | 'other';
+  'onboarding' | 'settings' | 'd2_retry' | 'd3_retry' | 'other';
 
 export async function requestNotificationPermission(
   toastOptions?: ToastOptions,
@@ -58,9 +54,7 @@ export async function requestNotificationPermission(
     // first-time/silent re-ask hurts retention. We still track the result
     // via the analytics event above, so the funnel remains visible.
     const isPassive =
-      source === 'onboarding' ||
-      source === 'd2_retry' ||
-      source === 'd3_retry';
+      source === 'onboarding' || source === 'd2_retry' || source === 'd3_retry';
     if (!isPassive) {
       toast(t('common.notificationPermissionNotGranted'), toastOptions);
     }
@@ -395,7 +389,20 @@ async function prepareNotifications(): Promise<boolean> {
   return true;
 }
 
-export async function createStreakReminderNotification(): Promise<void> {
+// Scheduling and canceling take several steps, so they run one after another:
+// a cancel must not be overtaken by a schedule that started before it.
+let streakReminderQueue: Promise<void> = Promise.resolve();
+
+function queueStreakReminderChange(change: () => Promise<void>): Promise<void> {
+  streakReminderQueue = streakReminderQueue.then(change, change);
+  return streakReminderQueue;
+}
+
+export function createStreakReminderNotification(): Promise<void> {
+  return queueStreakReminderChange(scheduleStreakReminders);
+}
+
+async function scheduleStreakReminders(): Promise<void> {
   try {
     if (!(await prepareNotifications())) return;
     const now = new Date();
@@ -489,7 +496,11 @@ export async function createNextDailyReadyNotification({
  * `createTriggerNotification`; `cancelNotification` only clears displayed
  * notifications and leaves the future-scheduled triggers behind.
  */
-export async function cancelStreakReminderNotification(): Promise<void> {
+export function cancelStreakReminderNotification(): Promise<void> {
+  return queueStreakReminderChange(removeStreakReminders);
+}
+
+async function removeStreakReminders(): Promise<void> {
   for (const id of STREAK_REMINDER_IDS) {
     try {
       await notifee.cancelTriggerNotification(id);

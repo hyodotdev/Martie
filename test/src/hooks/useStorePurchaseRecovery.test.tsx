@@ -1,5 +1,10 @@
 import {act, renderHook} from '@testing-library/react-native';
-import {Platform} from 'react-native';
+import {AppState, Platform} from 'react-native';
+import {
+  forgetAmazonBuyer,
+  getAmazonBuyer,
+  rememberAmazonBuyer,
+} from '../../../src/utils/amazonBuyer';
 import type {FunctionReference} from 'convex/server';
 import {
   listUnfinishedPurchases,
@@ -15,6 +20,18 @@ const mockVerify: Record<string, jest.Mock> = {
   'amazon:verifyAmazonPurchase': jest.fn(),
 };
 let mockUserId: string | undefined = 'user-a';
+const mockStore: Record<string, string> = {};
+
+jest.mock('../../../src/STRINGS', () => ({t: (key: string) => key}));
+jest.mock('../../../src/utils/storage', () => ({
+  Storage: {AmazonBuyers: 'AmazonBuyers'},
+  storage: {
+    getString: (key: string) => mockStore[key],
+    set: (key: string, value: string) => {
+      mockStore[key] = value;
+    },
+  },
+}));
 
 jest.mock('../../../src/utils/iap', () => ({
   finishTransaction: (...args: unknown[]) => mockFinish(...args),
@@ -61,6 +78,7 @@ const paid = (fields: object) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockUserId = 'user-a';
+  delete mockStore.AmazonBuyers;
   mockFinish.mockResolvedValue(undefined);
 });
 afterEach(() => setOS(originalOS));
@@ -91,10 +109,51 @@ describe('useStorePurchaseRecovery', () => {
     mockVerify['amazon:verifyAmazonPurchase'].mockResolvedValue({
       bulbsGranted: 10,
     });
+    rememberAmazonBuyer(BULBS, 'user-a');
     await launch();
     expect(mockVerify['amazon:verifyAmazonPurchase']).toHaveBeenCalledWith(
-      expect.objectContaining({receiptId: 'receipt', amazonUserId: 'amazon-user'}),
+      expect.objectContaining({
+        receiptId: 'receipt',
+        amazonUserId: 'amazon-user',
+      }),
     );
+    expect(mockFinish).toHaveBeenCalledTimes(1);
+    expect(getAmazonBuyer(BULBS)).toBeUndefined();
+  });
+
+  it.each([['user-b'], [undefined]])(
+    'never grants an Amazon receipt started by %s to this account',
+    async (buyer) => {
+      setOS('android');
+      if (buyer) rememberAmazonBuyer(BULBS, buyer);
+      mockAvailable.mockResolvedValue([
+        paid({store: 'amazon', userIdAmazon: 'amazon-user'}),
+      ]);
+      await launch();
+      expect(mockVerify['amazon:verifyAmazonPurchase']).not.toHaveBeenCalled();
+      expect(mockFinish).not.toHaveBeenCalled();
+    },
+  );
+
+  it('trusts neither account when two started the same product', () => {
+    rememberAmazonBuyer(BULBS, 'user-a');
+    rememberAmazonBuyer(BULBS, 'user-b');
+    expect(getAmazonBuyer(BULBS)).toBe('');
+    forgetAmazonBuyer(BULBS, 'user-b');
+    expect(getAmazonBuyer(BULBS)).toBe('');
+  });
+
+  it('looks again when the app returns to the foreground', async () => {
+    setOS('ios');
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    mockPendingIOS.mockResolvedValue([]);
+    await launch();
+    mockPendingIOS.mockResolvedValue([paid({store: 'apple'})]);
+    mockVerify['apple:verifyApplePurchase'].mockResolvedValue({
+      bulbsGranted: 10,
+    });
+    const [, onChange] = listen.mock.calls.at(-1)!;
+    await act(async () => onChange('active'));
     expect(mockFinish).toHaveBeenCalledTimes(1);
   });
 

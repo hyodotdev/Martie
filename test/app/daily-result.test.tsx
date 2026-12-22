@@ -13,7 +13,7 @@ const mockReplace = jest.fn();
 const mockSetSignInRequireModalVisible = jest.fn();
 let mockIsAuthenticated = false;
 let mockMyLeague: null | {id: string} = null;
-let mockSearchParams = {
+let mockSearchParams: Record<string, string> = {
   correctCount: '4',
   totalQuestions: '5',
   totalTimeMs: '45000',
@@ -189,8 +189,8 @@ jest.mock('../../src/uis/ShareCard/DailyShareCard', () => {
   const React = jest.requireActual('react');
   const {View} = jest.requireActual('react-native');
 
-  return function DailyShareCard() {
-    return React.createElement(View, {testID: 'daily-share-card'});
+  return function DailyShareCard(props: object) {
+    return React.createElement(View, {testID: 'daily-share-card', ...props});
   };
 });
 
@@ -396,5 +396,17 @@ describe('DailyResult', () => {
 
     expect(mockBack).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+  });
+
+  it('describes the quiz just finished, not the one that replaced it', async () => {
+    mockSearchParams = {
+      categoryName: 'HISTORY',
+      challengeNumber: '41',
+      correctCount: '4',
+      totalQuestions: '5',
+      totalTimeMs: '45000',
+    };
+    const {getByTestId} = await render(<DailyResult />);
+    expect(getByTestId('daily-share-card').props.challengeNumber).toBe(41);
   });
 });
