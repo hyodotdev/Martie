@@ -88,7 +88,13 @@ import PaymentTestBanner, {
   type TestBannerMode,
 } from '../src/components/payment/PaymentTestBanner';
 import {useSignInRequireModalStore} from '../src/stores/signInRequireModalStore';
-import {forgetAmazonBuyer, rememberAmazonBuyer} from '../src/utils/amazonBuyer';
+import {
+  addAmazonBuyer,
+  clearAmazonBuyers,
+  confirmAmazonBuyer,
+  getAmazonBuyers,
+  removeAmazonBuyer,
+} from '../src/utils/amazonBuyer';
 import {
   listUnfinishedPurchases,
   processingPurchases,
@@ -1343,6 +1349,10 @@ function PurchaseWrapper() {
   const handledUserChoiceTokens = useRef<Set<string>>(new Set());
   const handledPurchaseTransactionIds = useRef<Set<string>>(new Set());
   const ownTransactionId = useRef<string | null>(null);
+  // Set while an attempt that added its buyer has not ended yet.
+  const addedAmazonBuyer = useRef<{productId: string; userId: string} | null>(
+    null,
+  );
   const recordedSubscriptionTransactionIds = useRef<Set<string>>(new Set());
 
   const [isLoading, setIsLoading] = useState(false);
@@ -1363,6 +1373,12 @@ function PurchaseWrapper() {
   }, []);
 
   const finishPurchaseAttempt = useCallback(() => {
+    // Still set only when the attempt bought nothing.
+    if (addedAmazonBuyer.current) {
+      const {productId, userId} = addedAmazonBuyer.current;
+      addedAmazonBuyer.current = null;
+      removeAmazonBuyer(productId, userId);
+    }
     setPurchaseLoading(false);
     currentPurchaseProductId.current = null;
     pendingUserChoiceBilling.current = null;
@@ -1393,6 +1409,12 @@ function PurchaseWrapper() {
       }
 
       handledPurchaseErrorKeys.current.add(key);
+      // The payment may still go through, so its buyer stays recorded.
+      if (
+        isDeferredOrPendingPurchaseError(error) ||
+        isServiceTimeoutPurchaseError(error)
+      )
+        addedAmazonBuyer.current = null;
       return true;
     },
     [],
@@ -1465,6 +1487,8 @@ function PurchaseWrapper() {
           return;
         }
         if (isAmazonPurchase(entitlement)) {
+          if (getAmazonBuyers(productId).some((id) => id !== currentUserId))
+            throw new Error(t('purchase.tryAgainLater'));
           await verifyAmazonPurchase({
             productId,
             ...getAmazonReceipt(entitlement, transactionId),
@@ -1482,7 +1506,12 @@ function PurchaseWrapper() {
         throw error;
       }
     },
-    [completeApplePurchase, completeGooglePurchase, verifyAmazonPurchase],
+    [
+      completeApplePurchase,
+      completeGooglePurchase,
+      currentUserId,
+      verifyAmazonPurchase,
+    ],
   );
 
   const onStartPurchase = useCallback(
@@ -1495,8 +1524,12 @@ function PurchaseWrapper() {
       handledPurchaseErrorKeys.current.clear();
       currentPurchaseProductId.current = productId;
       lastPurchaseProductId.current = productId;
-      if (currentUserId && getAndroidSubscriptionStore() === 'amazon')
-        rememberAmazonBuyer(productId, currentUserId);
+      if (
+        currentUserId &&
+        getAndroidSubscriptionStore() === 'amazon' &&
+        addAmazonBuyer(productId, currentUserId)
+      )
+        addedAmazonBuyer.current = {productId, userId: currentUserId};
       setPurchaseLoading(true);
       return true;
     },
@@ -1652,6 +1685,13 @@ function PurchaseWrapper() {
     },
     onPurchaseSuccess: async (purchase) => {
       if (!hasPurchaseAccount) return;
+      if (currentUserId && isAmazonPurchase(purchase)) {
+        addedAmazonBuyer.current = null;
+        confirmAmazonBuyer(
+          getSubscriptionPlanProductId(purchase) ?? purchase.productId,
+          currentUserId,
+        );
+      }
       if (purchase.purchaseState === 'pending') {
         finishPurchaseAttempt();
         Alert.alert(
@@ -1759,7 +1799,7 @@ function PurchaseWrapper() {
           currency,
         });
         await finishTransaction({purchase, isConsumable});
-        if (currentUserId) forgetAmazonBuyer(productId, currentUserId);
+        clearAmazonBuyers(productId);
         if (!result.alreadyRecorded) {
           logEvent('purchase_recorded', {
             productId,
@@ -1836,8 +1876,6 @@ function PurchaseWrapper() {
       // Suppress alert when user cancels; just log and clear loading
       if (isUserCancelledPurchaseError(error)) {
         console.log('[useIAP] User cancelled purchase');
-        if (currentUserId && currentPurchaseProductId.current)
-          forgetAmazonBuyer(currentPurchaseProductId.current, currentUserId);
         finishPurchaseAttempt();
         return;
       }
@@ -2605,8 +2643,9 @@ function PurchaseWrapper() {
         }
 
         if (Platform.OS === 'android' && isAlreadyOwnedPurchaseError(err)) {
-          const restoredSubscription =
-            await restoreExistingSubscription(subscriptionId);
+          const restoredSubscription = await restoreExistingSubscription(
+            subscriptionId,
+          ).catch(() => false);
           if (!restoredSubscription) {
             Alert.alert('Product Already Owned', 'Please try again later.');
           }

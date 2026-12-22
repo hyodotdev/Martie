@@ -23,7 +23,7 @@ import {
   type PurchaseLike,
 } from '../utils/iapEntitlements';
 import {logEvent} from '../utils/analytics';
-import {forgetAmazonBuyer, getAmazonBuyer} from '../utils/amazonBuyer';
+import {clearAmazonBuyers, getAmazonBuyers} from '../utils/amazonBuyer';
 
 /**
  * Transactions being confirmed right now, shared by the launch recovery and
@@ -47,7 +47,11 @@ export async function listUnfinishedPurchases(): Promise<Purchase[]> {
   return purchases.filter((purchase) => {
     if (BULB_PACK_SKUS.includes(purchase.productId)) return true;
     if (isAmazonPurchase(purchase)) {
-      return purchase.productId === CERTIFIED_BADGE_SKU;
+      // Amazon always lists an owned badge; a recorded buyer means it is open.
+      return (
+        purchase.productId === CERTIFIED_BADGE_SKU &&
+        getAmazonBuyers(purchase.productId).length > 0
+      );
     }
     return !(
       'isAcknowledgedAndroid' in purchase &&
@@ -138,9 +142,11 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
         } else if (isGooglePurchase(purchase)) {
           ({bulbsGranted} = await completeGooglePurchase(purchase, productId));
         } else if (userId && isAmazonPurchase(purchase)) {
-          const buyer = getAmazonBuyer(productId);
+          const buyers = getAmazonBuyers(productId);
           const isMine =
-            buyer === userId || (buyer === undefined && isPlayerAsking);
+            buyers.length === 0
+              ? isPlayerAsking
+              : buyers.every((buyer) => buyer === userId);
           if (!isMine) throw new Error('Purchase buyer is not this account');
           ({bulbsGranted} = await verifyAmazonPurchase({
             productId,
@@ -157,7 +163,7 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
           purchase,
           isConsumable: BULB_PACK_SKUS.includes(productId),
         });
-        if (userId) forgetAmazonBuyer(productId, userId);
+        clearAmazonBuyers(productId);
         if (bulbsGranted > 0) {
           toast.success(t('purchase.purchaseComplete', {count: bulbsGranted}));
         }

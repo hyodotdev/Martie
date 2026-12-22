@@ -5,8 +5,6 @@ import {storage, Storage} from './storage';
  * Google ones. Remember who started each purchase on this device, so another
  * account signing in later is never given it.
  */
-const UNCLEAR = '';
-
 function readBuyers(): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(
@@ -18,24 +16,46 @@ function readBuyers(): Record<string, unknown> {
   }
 }
 
-export function rememberAmazonBuyer(productId: string, userId: string): void {
+function writeBuyers(productId: string, userIds: string[]): void {
   const buyers = readBuyers();
-  const previous = buyers[productId];
-  // Two accounts with an open purchase of one product cannot be told apart.
-  buyers[productId] =
-    previous === undefined || previous === userId ? userId : UNCLEAR;
+  if (userIds.length > 0) buyers[productId] = userIds;
+  else delete buyers[productId];
   storage.set(Storage.AmazonBuyers, JSON.stringify(buyers));
 }
 
-export function forgetAmazonBuyer(productId: string, userId: string): void {
-  const buyers = readBuyers();
-  if (buyers[productId] !== userId) return;
-  delete buyers[productId];
-  storage.set(Storage.AmazonBuyers, JSON.stringify(buyers));
+/** The accounts with an open purchase of the product; empty when unknown. */
+export function getAmazonBuyers(productId: string): string[] {
+  const userIds = readBuyers()[productId];
+  return Array.isArray(userIds)
+    ? userIds.filter((id): id is string => typeof id === 'string')
+    : [];
 }
 
-/** The account that started the purchase; undefined when never recorded. */
-export function getAmazonBuyer(productId: string): string | undefined {
-  const buyer = readBuyers()[productId];
-  return typeof buyer === 'string' ? buyer : undefined;
+/** Returns whether this attempt added the account, so it can be undone. */
+export function addAmazonBuyer(productId: string, userId: string): boolean {
+  const userIds = getAmazonBuyers(productId);
+  if (userIds.includes(userId)) return false;
+  writeBuyers(productId, [...userIds, userId]);
+  return true;
+}
+
+/** Undoes `addAmazonBuyer` for an attempt that bought nothing. */
+export function removeAmazonBuyer(productId: string, userId: string): void {
+  writeBuyers(
+    productId,
+    getAmazonBuyers(productId).filter((id) => id !== userId),
+  );
+}
+
+/**
+ * Amazon sold the product to this account just now. It refuses to sell one
+ * whose earlier receipt is still open, so older records are out of date.
+ */
+export function confirmAmazonBuyer(productId: string, userId: string): void {
+  writeBuyers(productId, [userId]);
+}
+
+/** The purchase is finished: nobody has an open one any more. */
+export function clearAmazonBuyers(productId: string): void {
+  writeBuyers(productId, []);
 }

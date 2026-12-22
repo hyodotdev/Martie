@@ -1,9 +1,10 @@
 import {act, renderHook} from '@testing-library/react-native';
 import {AppState, Platform} from 'react-native';
 import {
-  forgetAmazonBuyer,
-  getAmazonBuyer,
-  rememberAmazonBuyer,
+  addAmazonBuyer,
+  confirmAmazonBuyer,
+  getAmazonBuyers,
+  removeAmazonBuyer,
 } from '../../../src/utils/amazonBuyer';
 import type {FunctionReference} from 'convex/server';
 import {
@@ -109,7 +110,7 @@ describe('useStorePurchaseRecovery', () => {
     mockVerify['amazon:verifyAmazonPurchase'].mockResolvedValue({
       bulbsGranted: 10,
     });
-    rememberAmazonBuyer(BULBS, 'user-a');
+    addAmazonBuyer(BULBS, 'user-a');
     await launch();
     expect(mockVerify['amazon:verifyAmazonPurchase']).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -118,14 +119,14 @@ describe('useStorePurchaseRecovery', () => {
       }),
     );
     expect(mockFinish).toHaveBeenCalledTimes(1);
-    expect(getAmazonBuyer(BULBS)).toBeUndefined();
+    expect(getAmazonBuyers(BULBS)).toEqual([]);
   });
 
   it.each([['user-b'], [undefined]])(
     'never grants an Amazon receipt started by %s to this account',
     async (buyer) => {
       setOS('android');
-      if (buyer) rememberAmazonBuyer(BULBS, buyer);
+      if (buyer) addAmazonBuyer(BULBS, buyer);
       mockAvailable.mockResolvedValue([
         paid({store: 'amazon', userIdAmazon: 'amazon-user'}),
       ]);
@@ -135,12 +136,47 @@ describe('useStorePurchaseRecovery', () => {
     },
   );
 
-  it('trusts neither account when two started the same product', () => {
-    rememberAmazonBuyer(BULBS, 'user-a');
-    rememberAmazonBuyer(BULBS, 'user-b');
-    expect(getAmazonBuyer(BULBS)).toBe('');
-    forgetAmazonBuyer(BULBS, 'user-b');
-    expect(getAmazonBuyer(BULBS)).toBe('');
+  it('grants nobody a product two accounts have open', async () => {
+    setOS('android');
+    addAmazonBuyer(BULBS, 'user-a');
+    addAmazonBuyer(BULBS, 'user-b');
+    mockAvailable.mockResolvedValue([
+      paid({store: 'amazon', userIdAmazon: 'amazon-user'}),
+    ]);
+    await launch();
+    expect(mockVerify['amazon:verifyAmazonPurchase']).not.toHaveBeenCalled();
+  });
+
+  it('still recovers for the buyer after another account gave up', async () => {
+    setOS('android');
+    addAmazonBuyer(BULBS, 'user-a');
+    expect(addAmazonBuyer(BULBS, 'user-b')).toBe(true);
+    removeAmazonBuyer(BULBS, 'user-b');
+    mockAvailable.mockResolvedValue([
+      paid({store: 'amazon', userIdAmazon: 'amazon-user'}),
+    ]);
+    mockVerify['amazon:verifyAmazonPurchase'].mockResolvedValue({
+      bulbsGranted: 10,
+    });
+    await launch();
+    expect(mockFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces older buyers once Amazon sells to a new one', () => {
+    addAmazonBuyer(BULBS, 'user-a');
+    confirmAmazonBuyer(BULBS, 'user-b');
+    expect(getAmazonBuyers(BULBS)).toEqual(['user-b']);
+  });
+
+  it('checks an owned Amazon badge only while its purchase is open', async () => {
+    setOS('android');
+    const badge = 'dev.hyo.martie.certified';
+    mockAvailable.mockResolvedValue([
+      paid({store: 'amazon', productId: badge}),
+    ]);
+    expect(await listUnfinishedPurchases()).toEqual([]);
+    addAmazonBuyer(badge, 'user-a');
+    expect(await listUnfinishedPurchases()).toHaveLength(1);
   });
 
   it('looks again when the app returns to the foreground', async () => {
