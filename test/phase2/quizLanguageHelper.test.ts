@@ -58,4 +58,29 @@ describe('getQuizLanguageMap', () => {
     ]);
     expect(ctx.db.query).toHaveBeenCalledTimes(2);
   });
+
+  it('shows a player quiz in its original language instead of the raw key', async () => {
+    const {ctx} = createMockCtx({
+      'quiz_key:en': {key: 'quiz_key', language: 'en', value: 'Question'},
+      // The lookup without a language returns the original text.
+      'player_key:undefined': {
+        key: 'player_key',
+        language: 'ko',
+        value: '내가 만든 문제',
+      },
+    });
+
+    const langMap = await getQuizLanguageMap(
+      ctx as unknown as Parameters<typeof getQuizLanguageMap>[0],
+      ['quiz_key', 'player_key', 'missing_key'],
+      'en',
+    );
+
+    expect(langMap).toEqual(
+      new Map([
+        ['quiz_key', 'Question'],
+        ['player_key', '내가 만든 문제'],
+      ]),
+    );
+  });
 });

@@ -29,5 +29,19 @@ export async function getQuizLanguageMap(
     }
   }
 
+  // Player-submitted quizzes exist only in the language they were written in.
+  // Show that text rather than the raw key.
+  await Promise.all(
+    uniqueKeys
+      .filter((key) => !langMap.has(key))
+      .map(async (key) => {
+        const original = await ctx.db
+          .query('quizLanguages')
+          .withIndex('by_key', (q) => q.eq('key', key))
+          .first();
+        if (original) langMap.set(key, original.value);
+      }),
+  );
+
   return langMap;
 }

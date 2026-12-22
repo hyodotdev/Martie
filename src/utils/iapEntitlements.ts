@@ -116,3 +116,27 @@ export const getPurchaseRecordTransactionId = (
 
   throw new Error('Purchase is missing a stable transaction identifier');
 };
+
+export const getIapStore = (purchase?: PurchaseLike | null): string =>
+  typeof purchase?.store === 'string' ? purchase.store : Platform.OS;
+
+export const isAmazonPurchase = (purchase?: PurchaseLike | null): boolean =>
+  getIapStore(purchase) === 'amazon';
+
+export const isGooglePurchase = (purchase?: PurchaseLike | null): boolean =>
+  Platform.OS === 'android' &&
+  !['horizon', 'amazon'].includes(getIapStore(purchase));
+
+const readString = (source: object, key: string): string | null => {
+  const value: unknown = Reflect.get(source, key);
+  return typeof value === 'string' && value ? value : null;
+};
+
+// Amazon RVS needs the receipt id (purchaseToken) and the Amazon user id.
+export const getAmazonReceipt = (
+  purchase: object,
+  fallbackReceiptId: string,
+): {receiptId: string; amazonUserId: string} => ({
+  receiptId: readString(purchase, 'purchaseToken') ?? fallbackReceiptId,
+  amazonUserId: readString(purchase, 'userIdAmazon') ?? '',
+});

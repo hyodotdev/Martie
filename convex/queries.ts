@@ -1,7 +1,7 @@
-import {query} from './_generated/server';
+import {internalQuery} from './_generated/server';
 import {v} from 'convex/values';
 
-export const getQuizIndexesBatch = query({
+export const getQuizIndexesBatch = internalQuery({
   args: {
     cursor: v.optional(v.string()), // 페이지네이션 커서
     limit: v.optional(v.number()), // 한 번에 가져올 항목 수

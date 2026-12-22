@@ -9,6 +9,7 @@ export const Storage = {
   BulbCount: 'BulbCount',
   LastQuizCursor: 'LastQuizCursor',
   LastCheckInDate: 'LastCheckInDate',
+  LastAccountCheckIn: 'LastAccountCheckIn',
   Volume: 'Volume',
   IsRewarded: 'IsRewarded',
   Locale: 'Locale',

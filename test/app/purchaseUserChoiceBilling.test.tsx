@@ -616,3 +616,29 @@ it('retries acknowledgement after a successful grant without a second client gra
   expect(mockFinishTransaction).toHaveBeenCalledTimes(2);
   expect(mockGrantBulbs).not.toHaveBeenCalled();
 });
+
+it('tells the player a cash payment is pending instead of failed', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await act(async () => {
+    await mockOptions.onPurchaseSuccess?.({
+      ...googlePurchase,
+      purchaseState: 'pending',
+    });
+  });
+  expect(alert).toHaveBeenLastCalledWith(
+    'purchase.paymentPendingTitle',
+    'purchase.paymentPendingBody',
+  );
+  expect(mockVerify).not.toHaveBeenCalled();
+  expect(mockFinishTransaction).not.toHaveBeenCalled();
+});
+
+it('still checks owned purchases when the catalog fails to load', async () => {
+  mockIsAuthenticated = false;
+  await act(async () => renderer.update(<PurchaseWrapper />));
+  mockGetPurchases.mockClear();
+  mockFetchProducts.mockRejectedValueOnce(new Error('offline'));
+  mockIsAuthenticated = true;
+  await act(async () => renderer.update(<PurchaseWrapper />));
+  expect(mockGetPurchases).toHaveBeenCalled();
+});

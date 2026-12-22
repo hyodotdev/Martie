@@ -200,7 +200,7 @@ describe('Chat fallback accessibility', () => {
   });
 
   it('announces unsupported AI fallback with an external search link', async () => {
-    mockSearchParams.question = 'What%20is%20ATP%3F';
+    mockSearchParams.question = 'What % of Earth is water?';
     setModelStatus({isNotSupported: true});
 
     const {container, getByLabelText, getByText} = await render(<Chat />);
@@ -222,7 +222,7 @@ describe('Chat fallback accessibility', () => {
     await fireEvent.press(searchLink);
 
     expect(Linking.openURL).toHaveBeenCalledWith(
-      'https://www.google.com/search?q=What%20is%20ATP%3F',
+      'https://www.google.com/search?q=What%20%25%20of%20Earth%20is%20water%3F',
     );
   });
 

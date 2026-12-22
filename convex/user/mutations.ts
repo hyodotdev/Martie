@@ -155,10 +155,7 @@ export const updateProfile = mutation({
       throw new Error('Called updateProfile without authentication present');
     }
 
-    const user = await ctx.db
-      .query('users')
-      .filter((q) => q.eq(q.field('_id'), userId))
-      .first();
+    const user = await ctx.db.get(userId);
 
     if (!user) {
       throw new Error('User not found');
@@ -173,7 +170,7 @@ export const updateProfile = mutation({
         .first();
 
       if (existingProfile && existingProfile._id !== profile?._id) {
-        throw new Error('This display name is already taken.');
+        throw new ConvexError('display_name_taken');
       }
     }
 
@@ -213,10 +210,7 @@ export const deleteAccount = mutation({
     if (!userId)
       throw new Error('Called currentUser without authentication present');
 
-    const user = await ctx.db
-      .query('users')
-      .filter((q) => q.eq(q.field('_id'), userId))
-      .first();
+    const user = await ctx.db.get(userId);
 
     if (!user?.email) throw new Error('User not found in identity');
 
@@ -349,10 +343,7 @@ export const updateLastUserCursor = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) return;
 
-    const quiz = await ctx.db
-      .query('quizzes')
-      .filter((q) => q.eq(q.field('_id'), quidId))
-      .first();
+    const quiz = await ctx.db.get(quidId);
 
     const userProfile = await ensureUserProfile(ctx, userId);
     if (!quiz) return;

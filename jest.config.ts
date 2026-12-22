@@ -24,6 +24,8 @@ export default async (): Promise<Config.InitialOptions> => {
       '<rootDir>/build/',
       '<rootDir>/node_modules/',
       '<rootDir>/.history/',
+      // Agent worktrees are full copies of this repo, node_modules included.
+      '<rootDir>/.claude/',
     ],
     moduleNameMapper: {
       '\\.svg': '<rootDir>/__mocks__/svgMock.js',

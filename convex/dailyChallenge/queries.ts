@@ -111,7 +111,11 @@ export const getToday = query({
 
     // 유저의 오늘 데일리 완료 여부 확인
     let isCompleted = false;
-    let userResults: {quizId: string; isCorrect: boolean}[] = [];
+    let userResults: {
+      quizId: string;
+      isCorrect: boolean;
+      timeSpentMs?: number;
+    }[] = [];
 
     const userId = await getAuthUserId(ctx).catch(() => null);
     if (userId) {
@@ -131,6 +135,7 @@ export const getToday = query({
         userResults = todayResults.map((r) => ({
           quizId: r.quizId as string,
           isCorrect: r.isCorrect,
+          timeSpentMs: r.timeSpentMs,
         }));
       }
     }

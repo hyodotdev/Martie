@@ -152,6 +152,11 @@ export const getRoom = query({
         : otherRole(myRole) === 'host'
           ? battle.hostUserId
           : battle.guestUserId;
+    // Only a lobby that is still open can be joined; once it closed, the
+    // result screen offers a new rematch.
+    const rematch = battle.rematchCode
+      ? await getBattleByCode(ctx, battle.rematchCode)
+      : null;
     // My record against this opponent, from my side.
     const headToHead =
       userId && opponentUserId
@@ -194,7 +199,7 @@ export const getRoom = query({
       outcome: battle.outcome ?? null,
       endReason: battle.endReason ?? null,
       forfeitedBy: battle.forfeitedBy ?? null,
-      rematchCode: battle.rematchCode ?? null,
+      rematchCode: rematch?.status === 'waiting' ? rematch.code : null,
       round: await roundView(ctx, battle, language),
     };
   },

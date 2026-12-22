@@ -11,7 +11,7 @@ export const getLastUserQuizResult = query({
     // 가장 최근 퀴즈 결과 하나만 가져옴
     return await ctx.db
       .query('quizResults')
-      .filter((q) => q.eq(q.field('userId'), userId))
+      .withIndex('by_user_and_date', (q) => q.eq('userId', userId))
       .order('desc')
       .first();
   },
@@ -38,14 +38,17 @@ export const getPaginatedResults = query({
     }
 
     // Get quiz results with pagination
-    let resultQuery = ctx.db.query('quizResults');
-    resultQuery = resultQuery.filter((q) => q.eq(q.field('userId'), userId));
-
-    if (args.isCorrect !== undefined) {
-      resultQuery = resultQuery.filter((q) =>
-        q.eq(q.field('isCorrect'), args.isCorrect),
-      );
-    }
+    const {isCorrect} = args;
+    const resultQuery =
+      isCorrect === undefined
+        ? ctx.db
+            .query('quizResults')
+            .withIndex('by_user_and_date', (q) => q.eq('userId', userId))
+        : ctx.db
+            .query('quizResults')
+            .withIndex('by_user_and_correct', (q) =>
+              q.eq('userId', userId).eq('isCorrect', isCorrect),
+            );
 
     const paginationResult = await resultQuery
       .order('desc')
@@ -165,28 +168,6 @@ export const getPaginatedResults = query({
   },
 });
 
-// 통계 정보를 가져오는 쿼리도 추가
-export const getResultsStats = query({
-  handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-
-    if (!userId) {
-      return;
-    }
-
-    const results = await ctx.db
-      .query('quizResults')
-      .filter((q) => q.eq(q.field('userId'), userId))
-      .collect();
-
-    return {
-      totalQuizzes: results.length,
-      correctAnswers: results.filter((r) => r.isCorrect).length,
-      totalTimeSpent: results.reduce((acc, curr) => acc + curr.timeSpentMs, 0),
-    };
-  },
-});
-
 export const getResultsStatsByCategory = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
@@ -198,7 +179,7 @@ export const getResultsStatsByCategory = query({
     // Get all results for the user
     const results = await ctx.db
       .query('quizResults')
-      .filter((q) => q.eq(q.field('userId'), userId))
+      .withIndex('by_user_and_date', (q) => q.eq('userId', userId))
       .collect();
 
     if (results.length === 0) {

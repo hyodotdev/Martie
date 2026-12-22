@@ -44,6 +44,7 @@ import {toast} from '@backpackapp-io/react-native-toast';
 import {saveDailyCompletionSummary} from '../src/utils/dailyReturn';
 
 const DAILY_QUIZ_COUNT = 5;
+const SLOW_SAVE_MS = 10_000;
 const HOME_ROUTE = '/(tabs)' as const;
 
 const QUIZ_LANGUAGE_MAP: Record<string, 'en' | 'ko' | 'ja'> = {
@@ -75,9 +76,17 @@ function DailyQuizPage(): JSX.Element {
 
   const locale = getLocale();
   const quizLanguage = QUIZ_LANGUAGE_MAP[locale] || 'en';
-  const dailyChallenge = useQuery(api.dailyChallenge.queries.getToday, {
+  const latestChallenge = useQuery(api.dailyChallenge.queries.getToday, {
     language: quizLanguage,
   });
+  // The query moves to the next quiz when the UTC day changes. Keep the one
+  // the player started, or the questions would change under them.
+  const [startedChallenge, setStartedChallenge] =
+    useState<typeof latestChallenge>(undefined);
+  if (!startedChallenge && latestChallenge?.quizzes?.length) {
+    setStartedChallenge(latestChallenge);
+  }
+  const dailyChallenge = startedChallenge ?? latestChallenge;
   const {isAuthenticated} = useConvexAuth();
   const completeDailyChallenge = useMutation(
     api.dailyChallenge.mutations.completeDailyChallenge,
@@ -100,6 +109,7 @@ function DailyQuizPage(): JSX.Element {
   const [startedAt] = useState(() => Date.now());
   const didCompleteRef = useRef(false);
   const isFinishingRef = useRef(false);
+  const canLeaveUnsavedRef = useRef(false);
   const handledInvalidDailyRef = useRef(false);
   const sessionStateRef = useRef({quizIndex: 0, answeredCount: 0});
   const dailyCategoryNameRef = useRef<string | undefined>(undefined);
@@ -204,7 +214,7 @@ function DailyQuizPage(): JSX.Element {
   // Block Android hardware back until the quiz is completed.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (didCompleteRef.current) return false;
+      if (didCompleteRef.current || canLeaveUnsavedRef.current) return false;
       stopQuizAudio();
       toast(t('daily.completeToLeave'));
       return true;
@@ -313,7 +323,7 @@ function DailyQuizPage(): JSX.Element {
       timerRef.current.stop();
     }
 
-    if (isTimerRunning) {
+    if (isTimerRunning && currentQuiz) {
       timerRef.current = createSafeTimer(
         timer,
         (secondsRemaining) => {
@@ -353,6 +363,13 @@ function DailyQuizPage(): JSX.Element {
 
     if (isAuthenticated) {
       // 로그인 유저: 서버에 저장
+      const allowLeaving = () => {
+        canLeaveUnsavedRef.current = true;
+        setPreventLeaving(false);
+        toast.error(t('error.message'));
+      };
+      // Offline, the save waits for the connection instead of failing.
+      const slowSave = setTimeout(allowLeaving, SLOW_SAVE_MS);
       try {
         const outcome = await completeDailyChallenge({results: convexResults});
         // STREAK_STATE always fires so retention cohorts can track every
@@ -369,14 +386,17 @@ function DailyQuizPage(): JSX.Element {
       } catch (error) {
         logError(error, 'Failed to save daily challenge results');
         isFinishingRef.current = false;
+        // Pressing continue tries again; leaving is no longer blocked.
+        allowLeaving();
         return;
+      } finally {
+        clearTimeout(slowSave);
       }
     } else {
       // 비로그인 유저: 로컬에 저장 (로그인 시 서버 동기화용)
-      const today = new Date().toISOString().split('T')[0];
       storage.set(
         Storage.GuestDailyResult,
-        JSON.stringify({date: today, results: convexResults}),
+        JSON.stringify({date: dailyChallenge?.date, results: convexResults}),
       );
     }
 
@@ -389,6 +409,7 @@ function DailyQuizPage(): JSX.Element {
     const correctCount = results.filter((r) => r.isCorrect).length;
     const wrongCount = Math.max(0, DAILY_QUIZ_COUNT - correctCount);
     saveDailyCompletionSummary({
+      date: dailyChallenge?.date,
       correctCount,
       totalQuestions: DAILY_QUIZ_COUNT,
       wrongCount,
@@ -416,6 +437,7 @@ function DailyQuizPage(): JSX.Element {
     results,
     isAuthenticated,
     completeDailyChallenge,
+    dailyChallenge?.date,
     isFirstTime,
     startedAt,
   ]);
@@ -509,7 +531,7 @@ function DailyQuizPage(): JSX.Element {
       <Stack.Screen
         options={{
           headerShown: false,
-          gestureEnabled: false,
+          gestureEnabled: !preventLeaving,
           headerBackButtonMenuEnabled: false,
         }}
       />
@@ -589,6 +611,7 @@ function DailyQuizPage(): JSX.Element {
           quiz={currentQuiz}
           timeSpentMs={timeSpentMs}
           allowStudyInDetail={false}
+          savesResult={false}
           isTimeRunningOut={isDanger}
         />
       </Content>

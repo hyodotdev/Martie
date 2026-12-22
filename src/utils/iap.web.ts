@@ -74,6 +74,8 @@ export const getActiveSubscriptions = async (): Promise<ActiveSubscription[]> =>
 
 export const getAvailablePurchases = async (): Promise<Purchase[]> => [];
 
+export const getPendingTransactionsIOS = async (): Promise<Purchase[]> => [];
+
 export const finishTransaction = noop;
 
 const verifyPurchaseStub = async () => ({

@@ -33,6 +33,7 @@ function Result({
   isContinuePending = false,
   allowStudyInDetail = true,
   isLastQuestion = false,
+  savesResult = true,
 }: ResultProps): JSX.Element {
   const audioCorrectPlayer = useAudioPlayer(AUDIO_CORRECT);
   const audioIncorrectPlayer = useAudioPlayer(AUDIO_INCORRECT);
@@ -71,7 +72,7 @@ function Result({
   // 퀴즈 결과 API 저장
   useEffect(() => {
     const recordResult = async () => {
-      if (hasSavedResult.current) return;
+      if (!savesResult || hasSavedResult.current) return;
 
       try {
         isAuthenticated &&
@@ -91,7 +92,14 @@ function Result({
     };
 
     recordResult();
-  }, [quiz, selectedOption, saveQuizResult, timeSpentMs, isAuthenticated]);
+  }, [
+    quiz,
+    selectedOption,
+    saveQuizResult,
+    savesResult,
+    timeSpentMs,
+    isAuthenticated,
+  ]);
 
   // 애니메이션 설정
   useEffect(() => {

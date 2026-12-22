@@ -13,7 +13,10 @@ export const sendEmailAction = internalAction({
   handler: async (ctx, {fromEmail, subject, message}) => {
     try {
       await sendResendEmail(RESEND_API_KEY, {
-        from: `Martie <${fromEmail}>`,
+        // Resend only sends from a verified domain, so the player's address
+        // goes in the reply-to.
+        from: 'Martie <martie@hyo.dev>',
+        reply_to: fromEmail,
         to: ['hyo@hyo.dev'],
         subject: subject,
         text: `${message}\n\nFrom: ${fromEmail}`,

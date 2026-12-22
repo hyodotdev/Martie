@@ -31,6 +31,7 @@ import ButtonMartie from '../../../src/uis/ButtonMartie';
 import {useUserStore} from '../../../src/stores/userStore';
 import {useBulbManager} from '../../../src/hooks/useBulbManager';
 import {useStandardQuizStart} from '../../../src/hooks/useStandardQuizStart';
+import {useDailyCheckIn} from '../../../src/hooks/useDailyCheckIn';
 import {t, getLocale} from '../../../src/STRINGS';
 import {logEvent, LOG_EVENTS} from '../../../src/utils/analytics';
 import {logError} from '../../../src/utils/error';
@@ -65,7 +66,6 @@ export default function TabIndexMobile(): JSX.Element {
     claimDailyCheckIn,
     isLoading: isBulbLoading,
   } = useBulbManager();
-  const [lastCheckIn, setLastCheckIn] = useMMKVString(Storage.LastCheckInDate);
   const [guestDailyRaw] = useMMKVString(Storage.GuestDailyResult);
   const [dailyReturnRaw] = useMMKVString(Storage.LastDailyCompletionSummary);
   const {navigate, push} = useRouter();
@@ -97,27 +97,13 @@ export default function TabIndexMobile(): JSX.Element {
     }
   }, [dailyChallenge?.isCompleted]);
 
-  // 데일리 체크인 (기존 로직 유지)
-  useEffect(() => {
-    if (isBulbLoading) return;
-    const today = new Date().toDateString();
-    if (lastCheckIn !== today && !isPremium) {
-      setLastCheckIn(today);
-      claimDailyCheckIn()
-        .then(({granted}) => {
-          if (granted > 0) {
-            toast.success(t('common.dailyCheckInReward', {count: granted}));
-          }
-        })
-        .catch((error: unknown) => logError(error, 'daily_check_in'));
-    }
-  }, [
-    lastCheckIn,
-    setLastCheckIn,
-    isPremium,
+  // 데일리 체크인
+  useDailyCheckIn({
     claimDailyCheckIn,
     isBulbLoading,
-  ]);
+    isPremium,
+    userId: currentUser?._id,
+  });
 
   const {startStandardQuiz, isStartingStandardQuiz} = useStandardQuizStart({
     bulbCount,
@@ -165,8 +151,22 @@ export default function TabIndexMobile(): JSX.Element {
   }, [dailyChallenge, isDailyCompleted, push]);
 
   const handleShareDaily = useCallback(() => {
-    navigate('/daily-result');
-  }, [navigate]);
+    navigate({
+      pathname: '/daily-result',
+      params: {
+        correctCount: String(
+          dailyUserResults.filter((result) => result.isCorrect).length,
+        ),
+        totalQuestions: String(dailyUserResults.length),
+        totalTimeMs: String(
+          dailyUserResults.reduce(
+            (total, result) => total + (result.timeSpentMs ?? 0),
+            0,
+          ),
+        ),
+      },
+    });
+  }, [dailyUserResults, navigate]);
 
   const handleDailyReturnPress = useCallback(() => {
     if (!dailyReturnPrompt || !dailyChallenge || isDailyCompleted) return;

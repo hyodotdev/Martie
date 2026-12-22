@@ -1,12 +1,17 @@
-import {act, render, waitFor} from '@testing-library/react-native';
+import {act, render, screen, waitFor} from '@testing-library/react-native';
 import React from 'react';
 import type {ReactNode} from 'react';
 
 import DailyQuizPage from '../../app/daily-quiz';
+import {storage} from '../../src/utils/storage';
 
 const mockReplace = jest.fn();
 const mockLogError = jest.fn();
 const mockUseQuery = jest.fn();
+const mockUsePreventRemove = jest.fn();
+const mockComplete = jest.fn();
+const mockToastError = jest.fn();
+let mockIsAuthenticated = false;
 let mockDailyChallenge: Record<string, unknown> | undefined = {
   category: {name: 'SCIENCE'},
   quizzes: [],
@@ -79,7 +84,7 @@ jest.mock('expo-router', () => ({
 }));
 
 jest.mock('expo-router/react-navigation', () => ({
-  usePreventRemove: jest.fn(),
+  usePreventRemove: (...args: unknown[]) => mockUsePreventRemove(...args),
 }));
 
 jest.mock('expo-audio', () => ({
@@ -103,9 +108,9 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('convex/react', () => ({
   useConvexAuth: () => ({
-    isAuthenticated: false,
+    isAuthenticated: mockIsAuthenticated,
   }),
-  useMutation: () => jest.fn(() => Promise.resolve()),
+  useMutation: () => mockComplete,
   useQuery: (...args: unknown[]) => mockUseQuery(...args),
 }));
 
@@ -221,7 +226,9 @@ jest.mock('../../src/utils/timerUtils', () => ({
 }));
 
 jest.mock('@backpackapp-io/react-native-toast', () => ({
-  toast: jest.fn(),
+  toast: Object.assign(jest.fn(), {
+    error: (...args: unknown[]) => mockToastError(...args),
+  }),
 }));
 
 describe('DailyQuizPage fallback routing', () => {
@@ -257,5 +264,80 @@ describe('DailyQuizPage fallback routing', () => {
       expect.any(Error),
       'DailyQuiz.emptyPayload',
     );
+  });
+});
+
+describe('DailyQuizPage around the day change', () => {
+  const quizOf = (id: string) => ({
+    _id: id,
+    level: 1,
+    options: [{key: `${id}-a`, isAnswer: true}],
+  });
+  const challenge = (date: string, id: string) => ({
+    date,
+    category: {name: 'SCIENCE'},
+    quizzes: [quizOf(id)],
+  });
+  const quizView = () => screen.getByTestId('quiz-view').props;
+  const answerAndContinue = async () => {
+    await act(() => quizView().onPressAnswer(quizView().quiz.options[0]));
+    await act(async () => {
+      void quizView().onContinue();
+    });
+  };
+  const isLeavingBlocked = () => mockUsePreventRemove.mock.lastCall?.[0];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    mockIsAuthenticated = false;
+    mockComplete.mockResolvedValue({correctCount: 1});
+    mockDailyChallenge = challenge('2026-12-21', 'quiz-old');
+    mockUseQuery.mockImplementation(() => mockDailyChallenge);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('keeps the started questions and their date when a new quiz arrives', async () => {
+    const view = await render(<DailyQuizPage />);
+    mockDailyChallenge = challenge('2026-12-22', 'quiz-new');
+    await view.rerender(<DailyQuizPage />);
+
+    expect(quizView().quiz._id).toBe('quiz-old');
+    // The hand-in at the end saves the answers; saving here counts them twice.
+    expect(quizView().savesResult).toBe(false);
+
+    await answerAndContinue();
+    expect(storage.set).toHaveBeenCalledWith(
+      'GuestDailyResult',
+      expect.stringContaining('"date":"2026-12-21"'),
+    );
+  });
+
+  it('tells the player and lets them leave when the save fails', async () => {
+    mockIsAuthenticated = true;
+    mockComplete.mockRejectedValue(new Error('refused'));
+    await render(<DailyQuizPage />);
+    expect(isLeavingBlocked()).toBe(true);
+
+    await answerAndContinue();
+
+    expect(mockToastError).toHaveBeenCalledWith('error.message');
+    expect(isLeavingBlocked()).toBe(false);
+  });
+
+  it('lets the player leave when the save hangs offline', async () => {
+    mockIsAuthenticated = true;
+    mockComplete.mockReturnValue(new Promise(() => {}));
+    await render(<DailyQuizPage />);
+
+    await answerAndContinue();
+    expect(isLeavingBlocked()).toBe(true);
+    await act(() => {
+      jest.advanceTimersByTime(10_000);
+    });
+
+    expect(isLeavingBlocked()).toBe(false);
   });
 });

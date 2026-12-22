@@ -25,6 +25,7 @@ function QuizView({
   allowStudyInDetail = true,
   isLastQuestion = false,
   isTimeRunningOut = false,
+  savesResult = true,
 }: QuizViewProps): JSX.Element {
   const {
     media: {isTablet},
@@ -151,6 +152,7 @@ function QuizView({
         isContinuePending={isContinuePending}
         allowStudyInDetail={allowStudyInDetail}
         isLastQuestion={isLastQuestion}
+        savesResult={savesResult}
       />
     );
   }

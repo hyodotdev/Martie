@@ -218,7 +218,7 @@ jest.mock('../../src/STRINGS', () => ({
       'common.haveEarnedBulb': 'You have earned 3 bulb(s)!',
       'common.maxBulbReached': 'You have reached the maximum number of bulbs!',
       'common.notEnoughBulb': 'Not enough bulbs',
-      'common.rank': 'th',
+      'common.rank': `Rank ${params?.rank}`,
       'discover.title': 'Discover',
       'feather.count': `${params?.count ?? 0} Feathers`,
       'home.bulbRechargeInfo':
@@ -462,7 +462,7 @@ describe('home and header accessibility', () => {
   it('announces the Hall of Fame section with rank and feather context', async () => {
     const {getByLabelText} = await render(<SectionHeader />);
     const hallOfFame = getByLabelText(
-      'Hall of Fame, Who knows the most common sense?, Hyo, 3th, 12 Feathers',
+      'Hall of Fame, Who knows the most common sense?, Hyo, Rank 3, 12 Feathers',
     );
 
     expect(hallOfFame.props.accessible).toBe(true);

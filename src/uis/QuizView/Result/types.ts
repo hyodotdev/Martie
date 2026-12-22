@@ -8,6 +8,7 @@ export type ResultProps = {
   isContinuePending?: boolean;
   allowStudyInDetail?: boolean;
   isLastQuestion?: boolean;
+  savesResult?: boolean;
 };
 
 export type ResultUIProps = {

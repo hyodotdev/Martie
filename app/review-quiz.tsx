@@ -70,7 +70,12 @@ function ReviewQuizPage(): JSX.Element {
   const [masteredCount, setMasteredCount] = useState(0);
   const timerRef = useRef<ReturnType<typeof createSafeTimer> | null>(null);
 
-  const reviews = pendingReviews ?? [];
+  // Each answer takes its review out of the live list. Step through the list
+  // this session started with, or questions would be skipped.
+  const [sessionReviews, setSessionReviews] = useState(pendingReviews);
+  if (!sessionReviews && pendingReviews) setSessionReviews(pendingReviews);
+
+  const reviews = sessionReviews ?? [];
   const currentReview = reviews[quizIndex];
   const totalReviews = reviews.length;
   const progress =
@@ -243,13 +248,13 @@ function ReviewQuizPage(): JSX.Element {
     masteredCount,
   ]);
 
-  if (!pendingReviews || totalReviews === 0) {
+  if (!sessionReviews || totalReviews === 0) {
     return (
       <>
         <Stack.Screen
           options={{headerShown: true, title: t('discover.reviewTitle')}}
         />
-        {!pendingReviews ? (
+        {!sessionReviews ? (
           <CustomLoadingIndicator />
         ) : (
           <EmptyContainer>

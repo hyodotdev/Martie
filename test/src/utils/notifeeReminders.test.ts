@@ -11,7 +11,9 @@ jest.mock('@notifee/react-native', () => ({
     getNotificationSettings: jest.fn(),
     cancelTriggerNotification: jest.fn(),
     createTriggerNotification: jest.fn(),
+    createChannel: jest.fn(),
   },
+  AndroidImportance: {DEFAULT: 3},
   AuthorizationStatus: {
     NOT_DETERMINED: -1,
     DENIED: 0,
@@ -49,6 +51,15 @@ describe('reminder notifications', () => {
     settings.mockResolvedValue({authorizationStatus: 1});
     await createStreakReminderNotification();
     expect(schedule).toHaveBeenCalledTimes(3);
+    // Android shows nothing on a channel that was never created.
+    const createChannel = notifee.createChannel as jest.Mock;
+    const {android} = schedule.mock.calls[0][0];
+    expect(createChannel).toHaveBeenCalledWith(
+      expect.objectContaining({id: android.channelId}),
+    );
+    expect(createChannel.mock.invocationCallOrder[0]).toBeLessThan(
+      schedule.mock.invocationCallOrder[0],
+    );
 
     settings.mockResolvedValue({authorizationStatus: 2});
     await createNextDailyReadyNotification();

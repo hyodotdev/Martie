@@ -10,6 +10,8 @@ export type QuizViewProps = {
   timeSpentMs: number;
   allowStudyInDetail?: boolean;
   isLastQuestion?: boolean;
+  // Off when the screen hands in every answer itself, as the daily quiz does.
+  savesResult?: boolean;
   // Sends Martie into a panic while the timer is in its last quarter.
   isTimeRunningOut?: boolean;
 };
