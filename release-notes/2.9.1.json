@@ -1,0 +1,16 @@
+{
+  "en": "Daily quizzes are safer: your questions stay put when the day changes, and you can leave if saving fails. A purchase cut off midway is now completed the next time you open the app. Review sessions no longer skip questions, and battles reconnect more reliably.",
+  "ko": "데일리 퀴즈가 더 든든해졌어요. 푸는 중에 날짜가 바뀌어도 문제가 그대로 유지되고, 저장에 실패해도 화면을 나갈 수 있어요. 중간에 끊긴 구매는 다음에 앱을 열 때 마저 처리돼요. 복습에서 문제를 건너뛰던 버그를 고쳤고, 배틀 재연결도 더 안정적이에요.",
+  "ja": "デイリークイズがより安心に。解答中に日付が変わっても問題はそのままで、保存に失敗しても画面を離れられます。途中で途切れた購入は、次にアプリを開いたときに完了します。復習で問題が飛ばされる不具合を直し、バトルの再接続も安定しました。",
+  "de": "Tägliche Quizze sind zuverlässiger: Deine Fragen bleiben beim Tageswechsel gleich, und du kannst gehen, wenn das Speichern fehlschlägt. Ein unterbrochener Kauf wird beim nächsten Öffnen der App abgeschlossen. Wiederholungen überspringen keine Fragen mehr, und Duelle verbinden sich stabiler neu.",
+  "es": "Los quiz diarios son más fiables: tus preguntas no cambian al cambiar el día y puedes salir si falla el guardado. Una compra interrumpida se completa la próxima vez que abras la app. Los repasos ya no se saltan preguntas y las batallas se reconectan mejor.",
+  "fr": "Les quiz du jour sont plus fiables : vos questions restent les mêmes au changement de jour, et vous pouvez quitter si l'enregistrement échoue. Un achat interrompu est finalisé à la prochaine ouverture de l'app. Les révisions ne sautent plus de questions et les duels se reconnectent mieux.",
+  "th": "ควิซประจำวันเสถียรขึ้น: คำถามไม่เปลี่ยนเมื่อขึ้นวันใหม่ และออกจากหน้าได้หากบันทึกไม่สำเร็จ การซื้อที่ค้างอยู่จะเสร็จสมบูรณ์เมื่อเปิดแอปครั้งถัดไป การทบทวนไม่ข้ามคำถามแล้ว และแบทเทิลเชื่อมต่อใหม่ได้ดีขึ้น",
+  "tw": "每日測驗更可靠：作答途中換日時題目不會改變，儲存失敗時也能離開畫面。中斷的購買會在下次開啟 App 時完成。複習不再跳過題目，對戰重新連線也更穩定。",
+  "vi": "Câu đố hằng ngày đáng tin cậy hơn: câu hỏi giữ nguyên khi sang ngày mới và bạn có thể thoát nếu lưu không thành công. Giao dịch mua bị gián đoạn sẽ hoàn tất khi bạn mở lại ứng dụng. Phần ôn tập không còn bỏ qua câu hỏi, và trận đấu kết nối lại ổn định hơn.",
+  "stores": {
+    "horizon": {
+      "en": "Daily quizzes are safer: your questions stay put when the day changes, and you can leave if saving fails. Review sessions no longer skip questions, and battles reconnect more reliably."
+    }
+  }
+}
