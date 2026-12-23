@@ -62,6 +62,7 @@
       "tooLate": "¡Demasiado tarde!"
     },
     "firstMeeting": "¡Su primer duelo!",
+    "friendly": "Partida amistosa",
     "go": "¡YA!",
     "goHome": "Inicio",
     "headToHeadTitle": "Historial contra {{name}}",
@@ -99,6 +100,7 @@
     "myRecord": "Mi historial",
     "noHistory": "Aún no hay duelos. ¡Desafía a un amigo!",
     "noRivals": "Aún no tienes rivales. Tu primer oponente aparecerá aquí.",
+    "noStake": "En esta partida no se apuestan bombillas.",
     "nobodyCorrect": "Nadie acertó.",
     "notReady": "No listo",
     "offline": "Desconectado",
@@ -563,6 +565,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "¡Subiste de nivel! Lv.{{level}}",
     "quizPassPlaceholder": "¡Con una precisión superior al 70% puedes jugar el siguiente nivel!",
     "scoreBad": "¿Deberíamos practicar un poco más?",
     "scoreExcellent": "¡Realmente eres inteligente!",
@@ -570,6 +573,7 @@
   },
   "quizLevel": {
     "levelDescription": "¡Mientras más cuestionarios resuelvas, más índice de inteligencia acumulas!\n{{pointsNeeded}} puntos restantes para el siguiente nivel",
+    "maxLevel": "¡Has alcanzado el nivel máximo! ¡Brillante!",
     "userCleverLevel": "Índice de inteligencia de {userName}"
   },
   "quizResult": {

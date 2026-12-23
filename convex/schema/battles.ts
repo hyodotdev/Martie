@@ -39,6 +39,8 @@ export const battlesTable = defineTable({
   // Bumped on every phase change; scheduled timeouts carry the version they
   // were scheduled for and do nothing once it moved on.
   phaseVersion: v.number(),
+  // Bulbs each player put in, set at the start; unset on older matches (1).
+  stake: v.optional(v.number()),
   hostScore: v.number(),
   guestScore: v.number(),
   hostCorrectMs: v.number(),

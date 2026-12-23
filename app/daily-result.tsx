@@ -53,6 +53,8 @@ function DailyResultPage(): JSX.Element {
     returnToHome?: string;
     totalQuestions?: string;
     totalTimeMs?: string;
+    // One digit per question in order, 1 for correct.
+    answers?: string;
   }>();
   const {replace, push, back, canGoBack} = useRouter();
   const [isReturningHome, setIsReturningHome] = useState(false);
@@ -215,7 +217,7 @@ function DailyResultPage(): JSX.Element {
   }, []);
 
   const results = Array.from({length: totalQuestions}, (_, i) => ({
-    isCorrect: i < correctCount,
+    isCorrect: params.answers ? params.answers[i] === '1' : i < correctCount,
   }));
 
   // If we have actual userResults from the daily challenge, use those

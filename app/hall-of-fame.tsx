@@ -1,4 +1,4 @@
-import {useCallback} from 'react';
+import {useCallback, useMemo} from 'react';
 import {ActivityIndicator, View} from 'react-native';
 import {FlashList} from '@shopify/flash-list';
 import {Stack} from 'expo-router';
@@ -12,6 +12,7 @@ import {
 import {api} from '../convex/_generated/api';
 import type {Doc} from '../convex/_generated/dataModel';
 import {t} from '../src/STRINGS';
+import {rankPositions} from '../src/utils/rank';
 
 const PAGE_SIZE = 30;
 
@@ -32,12 +33,17 @@ export default function HallOfFame(): JSX.Element {
     if (status === 'CanLoadMore') loadMore(PAGE_SIZE);
   }, [loadMore, status]);
 
+  const positions = useMemo(
+    () => rankPositions((results as RankItem[]).map((r) => r.correctCount)),
+    [results],
+  );
+
   const renderItem = useCallback(
     ({item, index}: {item: RankItem; index: number}) => (
       <View
         accessible
         accessibilityLabel={[
-          t('common.rank', {rank: index + 1}),
+          t('common.rank', {rank: positions[index]}),
           item.user?.displayName,
           `${item.correctCount}`,
         ]
@@ -57,10 +63,10 @@ export default function HallOfFame(): JSX.Element {
           style={css`
             width: 44px;
             text-align: center;
-            color: ${index < 3 ? theme.role.primary : theme.text.label};
+            color: ${positions[index] <= 3 ? theme.role.primary : theme.text.label};
           `}
         >
-          {index + 1}
+          {positions[index]}
         </Typography.Heading3>
         <Typography.Body1
           numberOfLines={1}
@@ -80,7 +86,7 @@ export default function HallOfFame(): JSX.Element {
         </Typography.Body2>
       </View>
     ),
-    [theme],
+    [positions, theme],
   );
 
   if (status === 'LoadingFirstPage' && results.length === 0) {
@@ -109,6 +115,7 @@ export default function HallOfFame(): JSX.Element {
       <Stack.Screen options={{title: t('my.hallOfFame')}} />
       <FlashList
         data={results as RankItem[]}
+        extraData={positions}
         renderItem={renderItem}
         keyExtractor={(item) => item._id}
         onEndReached={handleLoadMore}

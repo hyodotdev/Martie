@@ -251,6 +251,58 @@ describe('BattleResult', () => {
   });
 });
 
+describe('a match without a stake', () => {
+  it('promises no bulbs on the result', async () => {
+    await render(
+      createTestElement(
+        <BattleResult
+          room={room({status: 'finished', outcome: 'host', round: null, stake: 0})}
+          myRole="host"
+          isBusy={false}
+          onRematch={jest.fn()}
+          onJoinRematch={jest.fn()}
+          onHome={jest.fn()}
+        />,
+      ),
+    );
+    expect(
+      await screen.findByText('No bulbs are at stake in this match.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/💡/)).toBeNull();
+  });
+});
+
+describe('tie-break note', () => {
+  it('explains a level score only when the match was played out', async () => {
+    const finished = (overrides: Partial<BattleRoom>) =>
+      createTestElement(
+        <BattleResult
+          room={room({
+            status: 'finished',
+            outcome: 'guest',
+            hostScore: 2,
+            guestScore: 2,
+            round: null,
+            ...overrides,
+          })}
+          myRole="host"
+          isBusy={false}
+          onRematch={jest.fn()}
+          onJoinRematch={jest.fn()}
+          onHome={jest.fn()}
+        />,
+      );
+    const note = 'Same score — the faster total answer time wins.';
+    const played = await render(finished({endReason: 'completed'}));
+    expect(await screen.findByText(note)).toBeTruthy();
+    await played.unmount();
+
+    await render(finished({endReason: 'forfeit', forfeitedBy: 'host'}));
+    expect(await screen.findByText('Rematch')).toBeTruthy();
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
 describe('battle records', () => {
   it('shows my lifetime record with win rate and streaks', async () => {
     await render(
@@ -340,7 +392,7 @@ describe('BattleLobby', () => {
 });
 
 describe('BattleLobby invite', () => {
-  it('offers the invite only while the other seat is empty', async () => {
+  it('offers the invite while the other seat is empty or its guest is gone', async () => {
     const lobby = (guest: BattleRoom['guest']) =>
       createTestElement(
         <BattleLobby
@@ -357,8 +409,13 @@ describe('BattleLobby invite', () => {
     expect(await screen.findByText('Invite a friend')).toBeTruthy();
     await unmount();
 
-    await render(lobby(room().guest));
+    const gone = await render(lobby(room().guest));
     expect(await screen.findByLabelText('Gil, Offline')).toBeTruthy();
+    expect(screen.getByText('Invite a friend')).toBeTruthy();
+    await gone.unmount();
+
+    await render(lobby({...room().guest!, seenAt: Date.now()}));
+    expect(await screen.findByLabelText('Gil, Ready!')).toBeTruthy();
     expect(screen.queryByText('Invite a friend')).toBeNull();
   });
 });

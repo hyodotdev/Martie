@@ -18,7 +18,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import {
   BATTLE_PRESENCE_STALE_MS,
-  BATTLE_STAKE_BULBS,
   type BattleRole,
 } from '../../../convex/battle/logic';
 import {t} from '../../STRINGS';
@@ -248,6 +247,9 @@ export default function BattleLobby({
   const me = myRole === 'host' ? room.host : room.guest;
   const opponent = myRole === 'host' ? room.guest : room.host;
   const hasOpponent = room.guest !== null;
+  // Someone else may take the seat of a guest who is gone.
+  const isSeatOpen =
+    !room.guest || !presenceStatus(room.guest, now, offsetMs).online;
   const launching = room.launchAt !== null;
   // The countdown takes the whole screen; a profile peek would sit under it.
   const peekPlayer = peek && !launching ? room[peek.role] : null;
@@ -317,7 +319,9 @@ export default function BattleLobby({
                   font-weight: 900;
                 `}
               >
-                {t('battle.potLabel', {pot: room.stake * 2})}
+                {room.stake === 0
+                  ? t('battle.friendly')
+                  : t('battle.potLabel', {pot: room.stake * 2})}
               </Typography.Body4>
             </Sticker>
           </ArenaHeader>
@@ -382,7 +386,9 @@ export default function BattleLobby({
             opacity: 0.7;
           `}
         >
-          {t('battle.readyHint', {stake: BATTLE_STAKE_BULBS})}
+          {room.stake === 0
+            ? t('battle.noStake')
+            : t('battle.readyHint', {stake: room.stake})}
         </Typography.Body3>
       ) : null}
 
@@ -397,7 +403,7 @@ export default function BattleLobby({
       ) : null}
 
       {/* The room is 1:1, so inviting stops once the other seat is taken. */}
-      {myRole === 'host' && !hasOpponent ? (
+      {myRole === 'host' && isSeatOpen ? (
         <StickerButton
           text={t('battle.invite')}
           onPress={onShare}

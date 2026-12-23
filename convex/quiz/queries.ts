@@ -46,9 +46,6 @@ export const getQuizzesPaginated = query({
   },
   handler: async (ctx, {paginationOpts, language = 'en', lastKey}) => {
     try {
-      // 기본 쿼리 설정
-      let query = ctx.db.query('quizzes').withIndex('by_key').order('asc');
-
       // 사용자 인증 및 카테고리 필터링
       const userId = await getAuthUserId(ctx).catch(() => null);
       let categoryIds: Id<'categories'>[] | null = null;
@@ -79,46 +76,41 @@ export const getQuizzesPaginated = query({
 
         if (userCategories.length > 0) {
           categoryIds = userCategories.map((uc) => uc.categoryId);
-          query = query.filter((q) =>
-            q.or(...categoryIds!.map((id) => q.eq(q.field('categoryId'), id))),
-          );
         }
       }
 
-      // Apply the pagination key if available
-      if (paginationKey !== undefined) {
-        console.log('Using pagination key:', paginationKey);
-        query = query.filter((q) => q.gt(q.field('key'), paginationKey!));
-      }
+      // Start reading at the cursor: a filter would read every quiz already
+      // solved on each page.
+      const quizzesAfter = (afterKey: string | undefined) => {
+        const quizzes = (
+          afterKey === undefined
+            ? ctx.db.query('quizzes').withIndex('by_key')
+            : ctx.db
+                .query('quizzes')
+                .withIndex('by_key', (q) => q.gt('key', afterKey))
+        ).order('asc');
+        return categoryIds
+          ? quizzes.filter((q) =>
+              q.or(
+                ...categoryIds!.map((id) => q.eq(q.field('categoryId'), id)),
+              ),
+            )
+          : quizzes;
+      };
 
-      // Convex의 paginate 메서드를 사용해 페이지네이션 처리
-      let paginatedResult = await query.paginate({
+      // Every quiz solved: start over. Convex allows one paginate() per
+      // function, so look before paginating.
+      const hasMore =
+        paginationKey === undefined ||
+        (await quizzesAfter(paginationKey).first()) !== null;
+      const paginatedResult = await quizzesAfter(
+        hasMore ? paginationKey : undefined,
+      ).paginate({
         ...paginationOpts,
         numItems: paginationOpts.numItems
           ? paginationOpts.numItems
           : CLIENT_QUIZ_LIMIT,
       });
-
-      if (
-        paginationKey !== undefined &&
-        paginatedResult.isDone &&
-        paginatedResult.page.length === 0
-      ) {
-        let fallbackQuery = ctx.db.query('quizzes').withIndex('by_key').order('asc');
-
-        if (categoryIds?.length) {
-          fallbackQuery = fallbackQuery.filter((q) =>
-            q.or(...categoryIds!.map((id) => q.eq(q.field('categoryId'), id))),
-          );
-        }
-
-        paginatedResult = await fallbackQuery.paginate({
-          ...paginationOpts,
-          numItems: paginationOpts.numItems
-            ? paginationOpts.numItems
-            : CLIENT_QUIZ_LIMIT,
-        });
-      }
 
       // 언어 데이터 처리를 위한 퀴즈 키 수집
       const quizKeys = paginatedResult.page
@@ -207,7 +199,7 @@ export const getQuizzesPaginated = query({
       console.error('Error in getQuizzesPaginated:', error);
       return {
         page: [],
-        continueCursor: null,
+        continueCursor: '',
         isDone: true,
         lastKey: null,
       };

@@ -62,6 +62,7 @@
       "tooLate": "Quá muộn!"
     },
     "firstMeeting": "Trận đầu tiên của hai bạn!",
+    "friendly": "Trận giao hữu",
     "go": "CHIẾN!",
     "goHome": "Trang chủ",
     "headToHeadTitle": "Thành tích với {{name}}",
@@ -99,6 +100,7 @@
     "myRecord": "Thành tích của tôi",
     "noHistory": "Chưa có trận nào. Hãy thách đấu bạn bè!",
     "noRivals": "Chưa có đối thủ. Đối thủ đầu tiên sẽ hiện ở đây.",
+    "noStake": "Trận này không đặt cược bóng đèn.",
     "nobodyCorrect": "Không ai trả lời đúng.",
     "notReady": "Chưa sẵn sàng",
     "offline": "Ngoại tuyến",
@@ -563,6 +565,7 @@
   },
   "quiz": {
     "createdBy": "By {{name}}",
+    "levelUp": "Lên cấp! Lv.{{level}}",
     "quizPassPlaceholder": "Với độ chính xác trên 70% bạn có thể chơi level tiếp theo!",
     "scoreBad": "Chúng ta luyện tập thêm nhé?",
     "scoreExcellent": "Bạn thực sự thông minh!",
@@ -570,6 +573,7 @@
   },
   "quizLevel": {
     "levelDescription": "Càng giải nhiều câu đố, chỉ số thông minh càng tích lũy!\nCòn {{pointsNeeded}} điểm nữa đến level tiếp theo",
+    "maxLevel": "Bạn đã đạt cấp cao nhất. Thật xuất sắc!",
     "userCleverLevel": "Chỉ số thông minh của {userName}"
   },
   "quizResult": {

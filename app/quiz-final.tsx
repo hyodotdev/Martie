@@ -83,6 +83,7 @@ function QuizFinal(): JSX.Element {
   const navigationStartedRef = useRef(false);
   const replaceRef = useRef(replace);
   const [pendingRoute, setPendingRoute] = useState<RouteTarget | null>(null);
+  const [reachedLevel, setReachedLevel] = useState<number | null>(null);
 
   useEffect(() => {
     replaceRef.current = replace;
@@ -115,7 +116,8 @@ function QuizFinal(): JSX.Element {
 
         if (isAuthenticated) {
           // The server derives points from the results it graded.
-          await updateLevel({});
+          const result = await updateLevel({});
+          if (result?.levelUp) setReachedLevel(result.newLevel);
         }
 
         logEvent(LOG_EVENTS.PRACTICE_QUIZ_COMPLETION_SYNCED, {
@@ -361,6 +363,18 @@ function QuizFinal(): JSX.Element {
           >
             {text}
           </Typography.Heading5>
+          {reachedLevel === null ? null : (
+            <Typography.Heading5
+              accessibilityLiveRegion="polite"
+              style={css`
+                margin-top: -36px;
+                margin-bottom: 36px;
+                font-weight: bold;
+              `}
+            >
+              🎉 {t('quiz.levelUp', {level: reachedLevel})}
+            </Typography.Heading5>
+          )}
           <Image
             source={imgSource}
             style={css`

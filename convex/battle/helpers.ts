@@ -1,6 +1,7 @@
 import {internal} from '../_generated/api';
 import type {Doc, Id} from '../_generated/dataModel';
 import type {MutationCtx, QueryCtx} from '../_generated/server';
+import {isPremiumActive} from '../utils/premium';
 import {
   BATTLE_BUZZ_GRACE_MS,
   BATTLE_COUNTDOWN_MS,
@@ -30,6 +31,29 @@ export async function getProfile(
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .first();
   return profile && !profile.deletedAt ? profile : null;
+}
+
+/** Bulbs a player can stake. Premium bulbs never run out. */
+export function stakeableBulbs(profile: Doc<'userProfiles'>): number {
+  const bulbs = profile.bulbCount ?? 0;
+  return isPremiumActive(profile) ? Math.max(bulbs, BATTLE_STAKE_BULBS) : bulbs;
+}
+
+/**
+ * What each player puts in. A premium player without bulbs has none to lose,
+ * so that match is played for nothing on both sides: paying a pot nobody
+ * filled would create bulbs.
+ */
+export function matchStake(
+  ...profiles: (Doc<'userProfiles'> | null)[]
+): number {
+  const isWaived = profiles.some(
+    (profile) =>
+      profile !== null &&
+      isPremiumActive(profile) &&
+      (profile.bulbCount ?? 0) < BATTLE_STAKE_BULBS,
+  );
+  return isWaived ? 0 : BATTLE_STAKE_BULBS;
 }
 
 export async function getBattleByCode(
@@ -132,9 +156,11 @@ export async function startMatch(
   const quizIds = await pickQuizIds(ctx);
   if (quizIds.length === 0) return 'no_quizzes';
 
+  const stake = matchStake(hostProfile, guestProfile);
   for (const profile of [hostProfile, guestProfile]) {
+    if (stake === 0) break;
     await ctx.db.patch(profile._id, {
-      bulbCount: Math.max(0, (profile.bulbCount ?? 0) - BATTLE_STAKE_BULBS),
+      bulbCount: Math.max(0, (profile.bulbCount ?? 0) - stake),
       updatedAt: new Date(now).toISOString(),
     });
   }
@@ -143,6 +169,7 @@ export async function startMatch(
   const phaseEndsAt = now + BATTLE_COUNTDOWN_MS;
   await ctx.db.patch(battle._id, {
     status: 'playing',
+    stake,
     quizIds,
     currentIndex: 0,
     phase: 'countdown',
@@ -266,7 +293,7 @@ export async function finishBattle(
   now: number,
   forfeitedBy?: BattleRole,
 ): Promise<void> {
-  const bulbs = payout(outcome);
+  const bulbs = payout(outcome, battle.stake);
   for (const role of ['host', 'guest'] as const) {
     const userId = userIdOf(battle, role);
     if (!userId || bulbs[role] === 0) continue;

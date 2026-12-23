@@ -249,6 +249,16 @@ describe('LeaguePage accessibility', () => {
     expect(getByTestId('league-share-card')).toBeTruthy();
   });
 
+  it('shows no promotion zone in the top league', async () => {
+    mockUseQuery.mockReturnValue({
+      ...mockUseQuery(),
+      tier: 'master',
+    });
+    const {queryByText, getByText} = await render(<LeaguePage />);
+    expect(queryByText(/Promotion zone/)).toBeNull();
+    expect(getByText('↓ Demotion zone, bottom 2')).toBeTruthy();
+  });
+
   it('renders the not-joined state without a leaderboard', async () => {
     mockUseQuery.mockReturnValue(null);
 

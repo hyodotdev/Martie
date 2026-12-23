@@ -47,7 +47,8 @@ export function useBattleRoom(code: string) {
 
   const [offsetMs, setOffsetMs] = useState(0);
   const [joinError, setJoinError] = useState<BattleJoinError | null>(null);
-  const [hasJoined, setHasJoined] = useState(false);
+  const [joinedCode, setJoinedCode] = useState<string | null>(null);
+  const hasJoined = joinedCode === code;
   const joinedKeyRef = useRef<string | null>(null);
 
   const hasClockRef = useRef(false);
@@ -71,7 +72,7 @@ export function useBattleRoom(code: string) {
       .then((result) => {
         if (result.ok) {
           syncClock(sentAt, result.serverNow);
-          setHasJoined(true);
+          setJoinedCode(code);
           setJoinError(null);
         } else {
           setJoinError(result.reason);

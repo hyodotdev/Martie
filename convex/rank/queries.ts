@@ -24,7 +24,7 @@ const MAX_TOP_RANKS = 100;
 const toPublicRankUser = (
   profile: UserProfileDoc | null,
 ): PublicRankUser | null =>
-  profile
+  profile && !profile.deletedAt
     ? {
         displayName: profile.displayName,
         level: profile.level,

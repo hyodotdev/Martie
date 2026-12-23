@@ -76,7 +76,7 @@ export function useBattleInvite(): {
         setSignInModalVisible(true);
         return;
       }
-      if (bulbCount < BATTLE_STAKE_BULBS) {
+      if (!isPremium && bulbCount < BATTLE_STAKE_BULBS) {
         toast.error(battleErrorMessage('insufficient_bulbs'));
         return;
       }

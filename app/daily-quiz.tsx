@@ -62,6 +62,8 @@ type DailyResult = {
 
 type FinishRouteParams = {
   correctCount: number;
+  // One digit per question in order, 1 for correct.
+  answers: string;
   totalTimeMs: number;
   challengeNumber?: number;
   categoryName?: string;
@@ -199,6 +201,7 @@ function DailyQuizPage(): JSX.Element {
           pathname: '/daily-result',
           params: {
             correctCount: finishRouteParams.correctCount.toString(),
+            answers: finishRouteParams.answers,
             totalQuestions: DAILY_QUIZ_COUNT.toString(),
             totalTimeMs: finishRouteParams.totalTimeMs.toString(),
             returnToHome: 'true',
@@ -437,6 +440,7 @@ function DailyQuizPage(): JSX.Element {
 
     setFinishRouteParams({
       correctCount,
+      answers: results.map((r) => (r.isCorrect ? '1' : '0')).join(''),
       totalTimeMs,
       challengeNumber: dailyChallenge?.challengeNumber,
       categoryName: dailyCategoryName,
