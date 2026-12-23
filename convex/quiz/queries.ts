@@ -151,7 +151,7 @@ export const getQuizzesPaginated = query({
         {name: string; avatarUrl: string | null}
       >();
       for (const profile of creatorProfiles) {
-        if (profile) {
+        if (profile && !profile.deletedAt) {
           let avatarUrl: string | null = null;
           if (profile.avatarUrlId) {
             try {

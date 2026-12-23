@@ -21,7 +21,7 @@ quiz and replay regressions, use `$e2e-test`.
 | IAPKit         | production, `https://kit.openiap.dev`                                                                           |
 | IAPKit key     | `IAPKIT_API_KEY` in the gitignored `.env.local` (the Martie project's publishable key named "Local Device E2E") |
 | Product        | `dev.hyo.martie.10bulbs` (consumable, repeatable)                                                               |
-| Sign-in        | the test account `$e2e-test` names; the dev OTP prints in the Metro log                                         |
+| Sign-in        | the test account `$e2e-test` names, signed in the way that skill describes                                      |
 
 Use the dev deployment because production Martie rejects sandbox receipts:
 `APPLE_IAP_ALLOW_SANDBOX` and `AMAZON_RVS_SANDBOX` are only `true` on dev. A
@@ -96,8 +96,8 @@ says. Recheck `metro.log` after every Metro restart.
 
 ## Run One Device
 
-1. Launch Martie and sign in on the dev deployment (email, then the code from
-   `metro.log`).
+1. Launch Martie and sign in on the dev deployment (`$e2e-test`, "Logged-In
+   Replay Path").
 2. Open the purchase screen: `martie://purchase` (Android:
    `adb shell am start -a android.intent.action.VIEW -d martie://purchase dev.hyo.martie`).
    It must say **Connected to store**. Record the bulb count.

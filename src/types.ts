@@ -28,10 +28,8 @@ export type QuizWithDescriptions = Omit<Quiz, 'options'> & {
   creatorAvatarUrl?: string;
 };
 
-export type QuizResult = Doc<'quizResults'>;
-
-// Enhanced quiz result type that extends the base QuizResult
-export type QuizResultWithDetails = QuizResult & {
+// Enhanced quiz result type that extends the stored quiz result
+export type QuizResultWithDetails = Doc<'quizResults'> & {
   quizLevel: number | null;
   quizTitle: string | null;
   quizStats: {

@@ -2,6 +2,7 @@ import {useCallback, useMemo, useState, useEffect} from 'react';
 import {styled, css} from 'kstyled';
 import {Button, Typography} from 'cpk-ui';
 import {Stack, useRouter} from 'expo-router';
+import {toast} from '@backpackapp-io/react-native-toast';
 import {t} from '../src/STRINGS';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {
@@ -24,7 +25,7 @@ function Categories(): JSX.Element {
   const insets = useSafeAreaInsets();
   const categories = useQuery(api.category.queries.list);
   const userCategories = useQuery(api.user.queries.getUserCategories);
-  const {back} = useRouter();
+  const {back, canGoBack, replace} = useRouter();
   const [isUpdating, setIsUpdating] = useState(false);
 
   const updateCategories = useMutation(
@@ -82,13 +83,15 @@ function Categories(): JSX.Element {
       setIsUpdating(true);
       await updateCategories({categoryIds: selectedCategoryIds});
 
-      back();
+      if (canGoBack()) back();
+      else replace('/(tabs)');
     } catch (error) {
       logError(error);
+      toast.error(t('error.tryAgain'));
     } finally {
       setIsUpdating(false);
     }
-  }, [back, selectedCategoryIds, updateCategories]);
+  }, [back, canGoBack, replace, selectedCategoryIds, updateCategories]);
 
   const keyExtractor = useCallback((item: Category) => item.name, []);
 

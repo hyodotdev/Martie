@@ -1,10 +1,9 @@
 import {useEffect} from 'react';
 import {logScreenView} from '../src/utils/analytics';
 import {ScrollView, View} from 'react-native';
-import {css} from 'kstyled';
+import {css, styled} from 'kstyled';
 import {Stack} from 'expo-router';
 import {t} from '../src/STRINGS';
-import {styled} from 'kstyled';
 import {Typography} from 'cpk-ui';
 
 export default function TermsOfService(): JSX.Element {

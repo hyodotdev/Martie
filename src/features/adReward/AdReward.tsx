@@ -3,6 +3,7 @@ import {useAudioPlayer} from 'expo-audio';
 import {useRouter} from 'expo-router';
 import {useMMKVBoolean} from 'react-native-mmkv';
 import {useQuery} from 'convex/react';
+import {toast} from '@backpackapp-io/react-native-toast';
 import {api} from '../../../convex/_generated/api';
 
 import {AUDIO_RECHARGE_BULB} from '../../sounds';
@@ -13,6 +14,7 @@ import {logError} from '../../utils/error';
 import CustomLoadingIndicator from '../../uis/CustomLoadingIndicator';
 import {useBulbManager, type RechargeReason} from '../../hooks/useBulbManager';
 import {initializeMobileAds} from '../../utils/mobileAdsConfig';
+import {MAX_BULB_COUNT} from '../../utils/constants';
 import {adProvider} from '../../utils/ads/adProvider';
 import {getAdSdk} from '../../utils/ads/adSdk';
 import type {RewardedAd} from '../../utils/ads/types';
@@ -26,7 +28,7 @@ export default function AdReward(): JSX.Element {
   const router = useRouter();
   const [, setIsRewarded] = useMMKVBoolean(Storage.IsRewarded);
   const player = useAudioPlayer(AUDIO_RECHARGE_BULB);
-  const {claimRecharge} = useBulbManager();
+  const {bulbCount, claimRecharge} = useBulbManager();
   const currentUser = useQuery(api.user.queries.currentUser);
   const canRequestAds = useAdConsentStore((state) => state.canRequestAds);
 
@@ -38,7 +40,14 @@ export default function AdReward(): JSX.Element {
     // The server decides the grant. With ad callbacks in grant mode, a
     // completed ad is credited by the callback and arrives as `pending`.
     const {granted: amount, pending} = await claimRecharge(reason);
-    if (amount <= 0 && !pending) return;
+    if (amount <= 0 && !pending) {
+      toast(
+        bulbCount >= MAX_BULB_COUNT
+          ? t('common.maxBulbReached')
+          : t('common.rechargeLimit'),
+      );
+      return;
+    }
     setIsRewarded(true);
     safeSeekAudioPlayerToStart(player);
     safePlayAudioPlayer(player);

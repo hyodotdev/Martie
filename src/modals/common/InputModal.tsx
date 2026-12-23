@@ -57,10 +57,10 @@ export default function InputModal({
     messageLength >= MIN_DISPLAY_NAME_LENGTH &&
     normalizedMessage !== normalizedDefaultMessage;
 
-  // defaultMessage 변경 시 메시지 업데이트
+  // defaultMessage 변경 시, 그리고 다시 열릴 때 이전 입력을 지우고 초기화
   useEffect(() => {
     setMessage(defaultMessage);
-  }, [defaultMessage]);
+  }, [defaultMessage, visible]);
 
   // Android Back 버튼 처리
   useEffect(() => {
@@ -111,7 +111,12 @@ export default function InputModal({
             />
           </TouchableWithoutFeedback>
           <Container>
-            <CloseButton onPress={handleHideModal} hitSlop={12}>
+            <CloseButton
+              accessibilityLabel={t('common.cancel')}
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={handleHideModal}
+            >
               <Icon name="X" size={18} color={theme.text.placeholder} />
             </CloseButton>
             <IconBadge>
@@ -138,7 +143,7 @@ export default function InputModal({
               numberOfLines={numberOfLines}
               onChangeText={setMessage}
               onSubmitEditing={() => {
-                if (canConfirm) {
+                if (canConfirm && !loading) {
                   onConfirm?.(normalizedMessage);
                 }
               }}

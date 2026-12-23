@@ -1,27 +1,23 @@
 import {useState, useCallback, useEffect} from 'react';
-import {getLocales} from 'expo-localization';
+import {
+  getDeviceLocale,
+  isSupportedLocale,
+  SUPPORTED_LOCALES,
+  type SupportedLocale,
+} from '../utils/locales';
 import {storage, Storage} from '../utils/storage';
 import {i18n} from '../STRINGS';
-
-type SupportedLocale = 'ko' | 'en' | 'ja' | 'de' | 'es' | 'fr' | 'th' | 'tw' | 'vi';
-
-const SUPPORTED_LOCALES: SupportedLocale[] = ['ko', 'en', 'ja', 'de', 'es', 'fr', 'th', 'tw', 'vi'];
 
 // Global state for locale changes
 let localeListeners: ((locale: SupportedLocale) => void)[] = [];
 
-const getDeviceLocale = (): SupportedLocale => {
-  const deviceLocales = getLocales();
-  const deviceLanguage = deviceLocales[0]?.languageCode as SupportedLocale;
-
-  return SUPPORTED_LOCALES.includes(deviceLanguage) ? deviceLanguage : 'en';
+const getCurrentLocale = (): SupportedLocale => {
+  const storedLocale = storage.getString(Storage.Locale);
+  return isSupportedLocale(storedLocale) ? storedLocale : getDeviceLocale();
 };
 
 export const useLocale = () => {
-  const [locale, setLocaleState] = useState<SupportedLocale>(() => {
-    const storedLocale = storage.getString(Storage.Locale) as SupportedLocale;
-    return storedLocale || getDeviceLocale();
-  });
+  const [locale, setLocaleState] = useState<SupportedLocale>(getCurrentLocale);
 
   const setLocale = useCallback((newLocale: SupportedLocale) => {
     storage.set(Storage.Locale, newLocale);
@@ -46,11 +42,6 @@ export const useLocale = () => {
     localeListeners.forEach((listener) => listener(deviceLocale));
   }, []);
 
-  const getCurrentLocale = useCallback((): SupportedLocale => {
-    const storedLocale = storage.getString(Storage.Locale) as SupportedLocale;
-    return storedLocale || getDeviceLocale();
-  }, []);
-
   // Subscribe to locale changes
   useEffect(() => {
     const listener = (newLocale: SupportedLocale) => {
@@ -71,7 +62,7 @@ export const useLocale = () => {
       setLocaleState(currentLocale);
       i18n.locale = currentLocale;
     }
-  }, [getCurrentLocale, locale]);
+  }, [locale]);
 
   return {
     locale,

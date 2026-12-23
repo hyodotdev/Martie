@@ -7,6 +7,7 @@ import {toast} from '@backpackapp-io/react-native-toast';
 import {t} from '../../src/STRINGS';
 import CustomLoadingIndicator from '../../src/uis/CustomLoadingIndicator';
 import {logEvent} from '../../src/utils/analytics';
+import {logError} from '../../src/utils/error';
 import {setAcquisitionSourceOnce} from '../../src/utils/acquisition';
 
 const HOME_ROUTE = '/(tabs)' as const;
@@ -14,19 +15,19 @@ const HOME_ROUTE = '/(tabs)' as const;
 export default function InviteCode(): JSX.Element {
   const {code} = useLocalSearchParams<{code: string}>();
   const {isAuthenticated, isLoading: isAuthLoading} = useConvexAuth();
-  const {replace} = useRouter();
+  const {dismissTo, replace} = useRouter();
   const applyReferral = useMutation(api.referral.mutations.applyReferral);
   const handledInviteKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!code) {
-      replace(HOME_ROUTE);
+      dismissTo(HOME_ROUTE);
       return;
     }
 
     const normalizedCode = code.trim().toLowerCase();
     if (!normalizedCode) {
-      replace(HOME_ROUTE);
+      dismissTo(HOME_ROUTE);
       return;
     }
 
@@ -58,18 +59,20 @@ export default function InviteCode(): JSX.Element {
             toast.error(t('referral.invalidCode'));
           }
         })
-        .catch(() => {
-          toast.error(t('referral.invalidCode'));
+        .catch((error) => {
+          // A bad code comes back as a result; a throw says nothing about it.
+          logError(error, 'invite-apply-referral');
+          toast.error(t('error.message'));
         })
         .finally(() => {
-          replace(HOME_ROUTE);
+          dismissTo(HOME_ROUTE);
         });
     } else {
       // Not logged in — store code and redirect to sign-in
       storage.set(Storage.PendingReferralCode, normalizedCode);
       replace('/sign-in');
     }
-  }, [code, isAuthenticated, isAuthLoading, applyReferral, replace]);
+  }, [code, isAuthenticated, isAuthLoading, applyReferral, dismissTo, replace]);
 
   return <CustomLoadingIndicator />;
 }

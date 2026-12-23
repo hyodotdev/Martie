@@ -167,7 +167,7 @@ function BattleRoomPage(): JSX.Element {
   });
 
   const goHome = useCallback(() => {
-    router.replace(HOME_ROUTE);
+    router.dismissTo(HOME_ROUTE);
   }, [router]);
 
   const handleSignIn = useCallback(() => {
@@ -414,6 +414,7 @@ function BattleRoomPage(): JSX.Element {
           <BattleResult
             room={room}
             myRole={myRole}
+            offsetMs={offsetMs}
             isBusy={isStarting}
             onRematch={handleRematch}
             onJoinRematch={handleJoinRematch}

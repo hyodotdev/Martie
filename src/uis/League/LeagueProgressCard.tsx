@@ -3,14 +3,7 @@ import {Pressable, View} from 'react-native';
 import {Typography} from 'cpk-ui';
 import {styled, css} from 'kstyled';
 import {t} from '../../STRINGS';
-
-const TIER_EMOJIS: Record<string, string> = {
-  bronze: '🥉',
-  silver: '🥈',
-  gold: '🥇',
-  diamond: '💎',
-  master: '👑',
-};
+import {getLeagueTierName, TIER_EMOJIS} from '../../utils/leagueTiers';
 
 type Props = {
   tier: string | null;
@@ -106,7 +99,7 @@ export default function LeagueProgressCard({
   }
 
   const tierEmoji = TIER_EMOJIS[tier] || '🏆';
-  const tierName = t(`league.${tier}` as any);
+  const tierName = getLeagueTierName(tier);
   const rankLabel = t('league.rank', {rank: myRank, total: totalMembers});
   const weeklyXpLabel = t('league.weeklyXp', {xp: weeklyXp});
   const leagueAccessibilityLabel = [

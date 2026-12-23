@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect} from 'react';
+import React, {useCallback, useEffect, useRef} from 'react';
 import Animated, {
   Easing,
   interpolate,
@@ -25,6 +25,7 @@ function SignInRequireModal(): JSX.Element | null {
   const MODAL_HEIGHT = BASE_MODAL_HEIGHT;
   const translateY = useSharedValue(MODAL_HEIGHT);
   const backdropOpacity = useSharedValue(0);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const {navigate} = useRouter();
 
   // 모달 애니메이션 스타일
@@ -66,19 +67,25 @@ function SignInRequireModal(): JSX.Element | null {
       easing: Easing.in(Easing.cubic),
     });
 
-    setTimeout(() => {
+    clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
       setVisible(false);
     }, 300);
   }, [translateY, MODAL_HEIGHT, backdropOpacity, setVisible]);
 
   // visible 상태가 변경될 때 모달 표시/숨김 처리
   useEffect(() => {
+    // A timer left from the last time must not close a modal opened since.
+    clearTimeout(hideTimerRef.current);
     if (visible) {
       showModal();
     } else {
-      hideModal();
+      translateY.value = MODAL_HEIGHT;
+      backdropOpacity.value = 0;
     }
-  }, [visible, showModal, hideModal]);
+  }, [visible, showModal, translateY, MODAL_HEIGHT, backdropOpacity]);
+
+  useEffect(() => () => clearTimeout(hideTimerRef.current), []);
 
   if (!visible) return null;
 

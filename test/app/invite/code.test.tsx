@@ -7,6 +7,7 @@ let mockIsAuthenticated = false;
 let mockIsAuthLoading = false;
 let mockApplyReferralResult: any = {success: true};
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockApplyReferral = jest.fn(() =>
   Promise.resolve(mockApplyReferralResult),
 );
@@ -22,7 +23,10 @@ const mockToastBase = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(() => ({code: 'abc12345'})),
-  useRouter: jest.fn(() => ({replace: mockReplace})),
+  useRouter: jest.fn(() => ({
+    dismissTo: mockDismissTo,
+    replace: mockReplace,
+  })),
   Stack: {Screen: () => null},
 }));
 
@@ -103,7 +107,7 @@ describe('InviteCode (딥링크)', () => {
   it('코드가 없으면 홈으로 리다이렉트한다', async () => {
     useLocalSearchParams.mockReturnValue({code: undefined});
     await render(<InviteCode />);
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+    expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
   });
 
   it('비로그인 유저는 코드를 저장하고 로그인 화면으로 이동한다', async () => {
@@ -129,6 +133,7 @@ describe('InviteCode (딥링크)', () => {
       'abc12345',
     );
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
 
     mockIsAuthenticated = true;
     mockIsAuthLoading = false;
@@ -138,7 +143,7 @@ describe('InviteCode (딥링크)', () => {
       expect(mockApplyReferral).toHaveBeenCalledWith({
         referralCode: 'abc12345',
       });
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
     expect(mockStorageSet).not.toHaveBeenCalledWith(
       'PendingReferralCode',
@@ -156,7 +161,7 @@ describe('InviteCode (딥링크)', () => {
         referralCode: 'abc12345',
       });
       expect(mockToastSuccess).toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
   });
 
@@ -167,7 +172,7 @@ describe('InviteCode (딥링크)', () => {
 
     await waitFor(() => {
       expect(mockToastBase).toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
   });
 
@@ -178,7 +183,7 @@ describe('InviteCode (딥링크)', () => {
 
     await waitFor(() => {
       expect(mockToastBase).toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
   });
 
@@ -189,7 +194,7 @@ describe('InviteCode (딥링크)', () => {
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
   });
 
@@ -199,8 +204,8 @@ describe('InviteCode (딥링크)', () => {
     await render(<InviteCode />);
 
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockToastError).toHaveBeenCalledWith('error.message');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
   });
 });

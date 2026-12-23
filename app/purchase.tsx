@@ -114,10 +114,6 @@ const DEFAULT_RESTORED_PURCHASE_CURRENCY = 'USD';
 const getAppleAccountToken = (userId?: string) =>
   userId ? uuidv5(`martie:user:${userId}`, uuidv5.URL) : undefined;
 
-// Horizon purchases cannot be verified on the server yet (no account proof
-// in the JS layer), so Horizon builds show the app-store notice instead.
-const IS_HORIZON_BUILD = getAndroidSubscriptionStore() === 'horizon';
-
 const getBulbPackCount = (productId: string): number => {
   if (productId === bulbPackSkus[0]) {
     return 10;
@@ -240,6 +236,55 @@ const getPurchaseErrorDedupeKey = (
 };
 
 // (dev helper removed)
+
+const SectionHeader = styled.Text`
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 16px;
+`;
+
+const BulbPackItem = styled.View`
+  flex: 1;
+  gap: 4px;
+  border-radius: 16px;
+  padding: 20px;
+  padding-bottom: 24px;
+  border-width: 0;
+  justify-content: space-between;
+  position: relative;
+  overflow: visible;
+`;
+
+const BulbIconContainer = styled.View`
+  height: 80px;
+  width: 80px;
+  border-radius: 40px;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+`;
+
+const PurchaseButtonContainer = styled.View`
+  margin-top: 6px;
+  margin-bottom: 0;
+  padding: 0;
+  width: 100%;
+`;
+
+const PurchaseButton = styled.TouchableOpacity`
+  padding: 14px;
+  border-radius: 12px;
+  align-items: center;
+  width: 100%;
+`;
+
+const BenefitItem = styled.View`
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 12px;
+`;
+
+const BenefitIcon = styled(Icon)``;
 
 /**
  * BulbPack component for displaying purchasable bulb packs
@@ -1252,55 +1297,6 @@ function PurchaseScreen({
   );
 }
 
-const SectionHeader = styled.Text`
-  font-size: 18px;
-  font-weight: bold;
-  margin-bottom: 16px;
-`;
-
-const BulbPackItem = styled.View`
-  flex: 1;
-  gap: 4px;
-  border-radius: 16px;
-  padding: 20px;
-  padding-bottom: 24px;
-  border-width: 0;
-  justify-content: space-between;
-  position: relative;
-  overflow: visible;
-`;
-
-const BulbIconContainer = styled.View`
-  height: 80px;
-  width: 80px;
-  border-radius: 40px;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-`;
-
-const PurchaseButtonContainer = styled.View`
-  margin-top: 6px;
-  margin-bottom: 0;
-  padding: 0;
-  width: 100%;
-`;
-
-const PurchaseButton = styled.TouchableOpacity`
-  padding: 14px;
-  border-radius: 12px;
-  align-items: center;
-  width: 100%;
-`;
-
-const BenefitItem = styled.View`
-  flex-direction: row;
-  align-items: center;
-  margin-bottom: 12px;
-`;
-
-const BenefitIcon = styled(Icon)``;
-
 // Wrapper component that owns useIAP and passes a bridge + state to PurchaseScreen
 function PurchaseWrapper() {
   const {theme} = useCPK();
@@ -1362,11 +1358,13 @@ function PurchaseWrapper() {
   // Amazon lists a paid badge before the server granted it. While this account
   // is a recorded buyer it is still open, and tapping is how to claim it.
   const badgeOwned =
-    badgeOwnedInStore &&
-    !(
-      currentUserId &&
-      getAmazonBuyers(CERTIFIED_BADGE_SKU).includes(currentUserId)
-    );
+    // Granted by the server, perhaps on another device.
+    currentUser?.hasCertifiedBadge === true ||
+    (badgeOwnedInStore &&
+      !(
+        currentUserId &&
+        getAmazonBuyers(CERTIFIED_BADGE_SKU).includes(currentUserId)
+      ));
   const [isCheckingEntitlements, setIsCheckingEntitlements] = useState(
     () => isPlatformSupported && !SHOW_PAYMENT_TEST_TOOLS,
   );
@@ -1938,8 +1936,8 @@ function PurchaseWrapper() {
             );
           } else {
             Alert.alert(
-              'Previous Purchase Restored',
-              'Please try purchasing again.',
+              t('purchase.previousRestoredTitle'),
+              t('purchase.previousRestoredBody'),
             );
           }
         } catch (e) {
@@ -2023,13 +2021,15 @@ function PurchaseWrapper() {
 
   useEffect(() => {
     if (hasPurchaseAccount && availablePurchases) {
+      // Only ever adds the badge: the list also refreshes after other
+      // purchases, and leaves out stores whose badge the server confirms.
       const owned = availablePurchases.some(
         (purchase: PurchaseLike) =>
           Platform.OS !== 'ios' &&
           !isGooglePurchase(purchase) &&
           purchase.productId === CERTIFIED_BADGE_SKU,
       );
-      syncCertifiedBadgeOwnership(owned);
+      if (owned) syncCertifiedBadgeOwnership(true);
     }
   }, [hasPurchaseAccount, availablePurchases, syncCertifiedBadgeOwnership]);
 
@@ -2181,12 +2181,21 @@ function PurchaseWrapper() {
                   isPlayerAsking: true,
                   wasBuyerBefore: !addedAmazonBuyer.current,
                 });
-                Alert.alert('Previous Purchase Restored', 'Please try again.');
+                Alert.alert(
+                  t('purchase.previousRestoredTitle'),
+                  t('purchase.previousRestoredBody'),
+                );
               } else {
-                Alert.alert('Product Already Owned', 'Please try again later.');
+                Alert.alert(
+                  t('purchase.purchaseError'),
+                  t('purchase.tryAgainLater'),
+                );
               }
             } catch {
-              Alert.alert('Product Already Owned', 'Please try again later.');
+              Alert.alert(
+                t('purchase.purchaseError'),
+                t('purchase.tryAgainLater'),
+              );
             }
             finishPurchaseAttempt();
             return;
@@ -2673,7 +2682,10 @@ function PurchaseWrapper() {
             subscriptionId,
           ).catch(() => false);
           if (!restoredSubscription) {
-            Alert.alert('Product Already Owned', 'Please try again later.');
+            Alert.alert(
+              t('purchase.purchaseError'),
+              t('purchase.tryAgainLater'),
+            );
           }
           finishPurchaseAttempt();
           return;
@@ -2689,9 +2701,7 @@ function PurchaseWrapper() {
         if (!(err instanceof Error && /cancel/i.test(err.message))) {
           Alert.alert(
             t('purchase.purchaseError'),
-            err instanceof Error
-              ? err.message
-              : 'Failed to process subscription',
+            err instanceof Error ? err.message : t('purchase.tryAgainLater'),
           );
         }
         finishPurchaseAttempt();
@@ -2711,9 +2721,11 @@ function PurchaseWrapper() {
     ],
   );
 
-  // The web build has no store billing and Horizon purchases cannot be
-  // verified yet: point players to the App Store and Google Play apps.
-  if (!isPlatformSupported || IS_HORIZON_BUILD) {
+  // The web build has no store billing: point players to the App Store and
+  // Google Play apps. Horizon purchases cannot be verified on the server yet
+  // (no account proof in the JS layer), so that build shows only the notice.
+  const isHorizonBuild = getAndroidSubscriptionStore() === 'horizon';
+  if (!isPlatformSupported || isHorizonBuild) {
     return (
       <>
         <Stack.Screen
@@ -2746,47 +2758,52 @@ function PurchaseWrapper() {
           >
             {t('purchase.webOnlyBody')}
           </Typography.Body1>
-          <Pressable
-            testID="purchase-web-app-store"
-            accessibilityRole="link"
-            onPress={() => Linking.openURL(APP_STORE_URLS.ios)}
-            style={css`
-              width: 240px;
-              padding: 14px 24px;
-              margin-bottom: 12px;
-              border-radius: 12px;
-              align-items: center;
-              background-color: ${theme.button?.primary?.bg || '#FF5B50'};
-            `}
-          >
-            <Typography.Body1
-              style={css`
-                color: ${theme.button?.primary?.text || '#FFFFFF'};
-              `}
-            >
-              App Store
-            </Typography.Body1>
-          </Pressable>
-          <Pressable
-            testID="purchase-web-google-play"
-            accessibilityRole="link"
-            onPress={() => Linking.openURL(APP_STORE_URLS.android)}
-            style={css`
-              width: 240px;
-              padding: 14px 24px;
-              border-radius: 12px;
-              align-items: center;
-              background-color: ${theme.button?.primary?.bg || '#FF5B50'};
-            `}
-          >
-            <Typography.Body1
-              style={css`
-                color: ${theme.button?.primary?.text || '#FFFFFF'};
-              `}
-            >
-              Google Play
-            </Typography.Body1>
-          </Pressable>
+          {/* A Quest cannot install from either store. */}
+          {isHorizonBuild ? null : (
+            <>
+              <Pressable
+                testID="purchase-web-app-store"
+                accessibilityRole="link"
+                onPress={() => Linking.openURL(APP_STORE_URLS.ios)}
+                style={css`
+                  width: 240px;
+                  padding: 14px 24px;
+                  margin-bottom: 12px;
+                  border-radius: 12px;
+                  align-items: center;
+                  background-color: ${theme.button?.primary?.bg || '#FF5B50'};
+                `}
+              >
+                <Typography.Body1
+                  style={css`
+                    color: ${theme.button?.primary?.text || '#FFFFFF'};
+                  `}
+                >
+                  App Store
+                </Typography.Body1>
+              </Pressable>
+              <Pressable
+                testID="purchase-web-google-play"
+                accessibilityRole="link"
+                onPress={() => Linking.openURL(APP_STORE_URLS.android)}
+                style={css`
+                  width: 240px;
+                  padding: 14px 24px;
+                  border-radius: 12px;
+                  align-items: center;
+                  background-color: ${theme.button?.primary?.bg || '#FF5B50'};
+                `}
+              >
+                <Typography.Body1
+                  style={css`
+                    color: ${theme.button?.primary?.text || '#FFFFFF'};
+                  `}
+                >
+                  Google Play
+                </Typography.Body1>
+              </Pressable>
+            </>
+          )}
         </View>
       </>
     );

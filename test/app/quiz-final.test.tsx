@@ -5,6 +5,7 @@ import type {ReactNode} from 'react';
 import QuizFinal from '../../app/quiz-final';
 
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockToastError = jest.fn();
 const mockUpdateBulbCount = jest.fn(() => Promise.resolve());
 const mockClearAnswers = jest.fn();
@@ -102,6 +103,7 @@ jest.mock('expo-router', () => ({
     ...mockSearchParams,
   }),
   useRouter: () => ({
+    dismissTo: mockDismissTo,
     replace: mockReplace,
   }),
 }));
@@ -310,7 +312,7 @@ describe('QuizFinal', () => {
       jest.runOnlyPendingTimers();
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+    expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
   });
 
   it('returns home when play next level has no bulbs', async () => {
@@ -327,7 +329,7 @@ describe('QuizFinal', () => {
       duration: 3000,
     });
     expect(mockUpdateBulbCount).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+    expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
   });
 
   it('lets a premium player continue without bulbs', async () => {

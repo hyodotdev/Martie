@@ -59,6 +59,8 @@ jest.mock('cpk-ui', () => {
   };
 });
 
+let mockPathname = '/';
+
 jest.mock('expo-image', () => {
   const React = jest.requireActual('react');
   const {View} = jest.requireActual('react-native');
@@ -75,6 +77,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  usePathname: () => mockPathname,
   useRouter: () => ({
     navigate: mockNavigate,
   }),
@@ -175,6 +178,7 @@ jest.mock('../../../src/uis/GestureHandlerButton', () => {
 describe('recovery modal accessibility', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPathname = '/';
     mockSignInRequireVisible = true;
     mockStorageGetString.mockReturnValue(undefined);
     mockUseStreakRecoveryQuery.mockReturnValue({
@@ -202,6 +206,30 @@ describe('recovery modal accessibility', () => {
     );
   });
 
+  it('keeps a sign-in sheet open that was reopened right after closing', async () => {
+    jest.useFakeTimers();
+    try {
+      const {getByLabelText, rerender} = await render(<SignInRequireModal />);
+      await fireEvent.press(getByLabelText('signIn.doLater'));
+      await act(async () => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(mockSetSignInRequireVisible.mock.calls).toEqual([[false]]);
+
+      mockSignInRequireVisible = false;
+      await rerender(<SignInRequireModal />);
+      mockSignInRequireVisible = true;
+      await rerender(<SignInRequireModal />);
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+
+      expect(mockSetSignInRequireVisible).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('announces the streak recovery sheet and initial action states', async () => {
     const {findByTestId, getByLabelText, getByText} = await render(
       <StreakRecoveryModal />,
@@ -223,6 +251,15 @@ describe('recovery modal accessibility', () => {
       busy: false,
       disabled: false,
     });
+  });
+
+  it('keeps streak recovery off other screens', async () => {
+    mockPathname = '/battle/ABC123';
+    const {queryByTestId, rerender} = await render(<StreakRecoveryModal />);
+    expect(queryByTestId('streak-recovery-modal')).toBeNull();
+    mockPathname = '/';
+    await rerender(<StreakRecoveryModal />);
+    expect(queryByTestId('streak-recovery-modal')).not.toBeNull();
   });
 
   it('reports when streak recovery should block banner ads', async () => {

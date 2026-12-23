@@ -3,11 +3,8 @@
  *
  * See the style guide: https://github.com/hyochan/style-guide/blob/main/docs/REACT.md
  */
-import type {
-  AccessibilityRole,
-  AccessibilityState,
-  TouchableHighlightProps,
-} from 'react-native';
+import type {ComponentProps} from 'react';
+import type {AccessibilityRole, AccessibilityState} from 'react-native';
 import {Button} from 'cpk-ui';
 import {useAudioPlayer} from 'expo-audio'; // 가정
 import {AUDIO_PRESS} from '../sounds';
@@ -16,18 +13,11 @@ import {
   safeSeekAudioPlayerToStart,
 } from '../utils/audioPlayer';
 
-type Props = {
-  accessibilityLabel?: string;
+type Props = Omit<ComponentProps<typeof Button>, 'onPress' | 'text'> & {
   accessibilityRole?: AccessibilityRole;
   accessibilityState?: AccessibilityState;
-  disabled?: boolean;
   onPress: () => void;
   text: string;
-  touchableHighlightProps?: Omit<
-    TouchableHighlightProps,
-    'onPress' | 'activeOpacity' | 'style'
-  >;
-  [key: string]: any;
 };
 
 export default function ButtonMartie({

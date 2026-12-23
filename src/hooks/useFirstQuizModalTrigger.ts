@@ -8,7 +8,7 @@ import {Storage} from '../utils/storage';
 import {isGuestDailyCompletedToday} from '../utils/guestDaily';
 import {useFirstQuizModalStore} from '../stores/firstQuizModalStore';
 import {getLocale} from '../STRINGS';
-import {canShowFirstQuizModalOnPath} from '../utils/firstQuizModal';
+import {isHomePath} from '../utils/homePath';
 
 const QUIZ_LANGUAGE_MAP: Record<string, 'en' | 'ko' | 'ja'> = {
   ko: 'ko',
@@ -33,7 +33,7 @@ const TRIGGER_DELAY_MS = 600;
 export function useFirstQuizModalTrigger(): void {
   const isFocused = useIsFocused();
   const pathname = usePathname();
-  const canShowOnPath = canShowFirstQuizModalOnPath(pathname);
+  const canShowOnPath = isHomePath(pathname);
   const setFirstQuizModalVisible = useFirstQuizModalStore(
     (state) => state.setVisible,
   );
@@ -49,7 +49,9 @@ export function useFirstQuizModalTrigger(): void {
   const quizLanguage = QUIZ_LANGUAGE_MAP[locale] || 'en';
   const dailyChallenge = useQuery(
     api.dailyChallenge.queries.getToday,
-    isAuthLoading || !canShowOnPath ? 'skip' : {language: quizLanguage},
+    isAuthLoading || !canShowOnPath
+      ? 'skip'
+      : {language: quizLanguage, followDay: true},
   );
 
   useEffect(() => {

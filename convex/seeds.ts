@@ -48,11 +48,19 @@ export const insertCategories = internalMutation({
       {name: 'LANGUAGE_AND_COMMUNICATION', description: '언어와 소통'},
     ];
 
-    await Promise.all(
-      CATEGORIES.map((category) => ctx.db.insert('categories', category)),
-    );
+    // Re-running only adds the names that are missing.
+    let inserted = 0;
+    for (const category of CATEGORIES) {
+      const existing = await ctx.db
+        .query('categories')
+        .withIndex('by_name', (q) => q.eq('name', category.name))
+        .first();
+      if (existing) continue;
+      await ctx.db.insert('categories', category);
+      inserted += 1;
+    }
 
-    console.log('✅ Categories inserted successfully!');
+    console.log(`✅ ${inserted} categories inserted`);
   },
 });
 
@@ -219,6 +227,8 @@ export const importAllQuizzes = internalAction({
       });
     }
 
+    let hasFailedBatch = false;
+
     // 배치 처리 함수 - 카테고리 구분 없이 순차적으로 처리
     const processBatch = async (quizzes: typeof sortedQuizzes) => {
       console.log(`🔄 총 ${quizzes.length}개의 퀴즈 삽입 진행 중...`);
@@ -276,6 +286,7 @@ export const importAllQuizzes = internalAction({
               `  ✓ 배치 ${Math.floor(i / batchSize) + 1}/${Math.ceil(quizzes.length / batchSize)} 완료: ${batchWithCategoryIds.length}개 삽입`,
             );
           } catch (error) {
+            hasFailedBatch = true;
             console.error(`  ❌ 배치 삽입 실패:`, error);
           }
         } else {
@@ -338,8 +349,8 @@ export const importAllQuizzes = internalAction({
       `🏁 총 결과: ${totalInserted}개 퀴즈 추가됨, ${categoryQuizCounts.size}개 카테고리 처리됨`,
     );
 
-    // 임포트 성공 여부 결정 (하나라도 성공적으로 삽입된 카테고리가 있으면 성공)
-    const isSuccess = categoryQuizCounts.size > 0;
+    // 빠진 퀴즈가 없으면 성공 (새로 넣을 퀴즈가 없는 재실행도 성공)
+    const isSuccess = !hasFailedBatch && skippedCategories.size === 0;
 
     return {
       success: isSuccess,

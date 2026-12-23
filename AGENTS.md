@@ -8,7 +8,7 @@ React Native (Expo) + Convex backend trivia quiz app supporting 3 languages (ko,
 
 - **Frontend**: React Native, Expo Router, kstyled, cpk-ui
 - **Backend**: Convex (serverless DB + functions)
-- **Auth**: Convex Auth with Resend OTP
+- **Auth**: Convex Auth with an emailed sign-in link (Resend)
 - **State**: Zustand, MMKV (local storage)
 - **Languages**: TypeScript throughout
 

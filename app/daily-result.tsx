@@ -56,7 +56,7 @@ function DailyResultPage(): JSX.Element {
     // One digit per question in order, 1 for correct.
     answers?: string;
   }>();
-  const {replace, push, back, canGoBack} = useRouter();
+  const {dismissTo, push, back, canGoBack} = useRouter();
   const [isReturningHome, setIsReturningHome] = useState(false);
   const {isAuthenticated} = useConvexAuth();
   const setSignInRequireModalVisible = useSignInRequireModalStore(
@@ -71,6 +71,7 @@ function DailyResultPage(): JSX.Element {
     'en';
   const dailyChallenge = useQuery(api.dailyChallenge.queries.getToday, {
     language: quizLang,
+    followDay: true,
   });
 
   // 오늘 카테고리의 블로그 글. The quiz passes its own category and number: when
@@ -92,7 +93,7 @@ function DailyResultPage(): JSX.Element {
   const navigationArgsRef = useRef({
     back,
     canGoBack,
-    replace,
+    dismissTo,
     shouldReplaceHomeOnReturn,
   });
   const currentStreak = currentUser?.currentStreak ?? 0;
@@ -183,10 +184,10 @@ function DailyResultPage(): JSX.Element {
     navigationArgsRef.current = {
       back,
       canGoBack,
-      replace,
+      dismissTo,
       shouldReplaceHomeOnReturn,
     };
-  }, [back, canGoBack, replace, shouldReplaceHomeOnReturn]);
+  }, [back, canGoBack, dismissTo, shouldReplaceHomeOnReturn]);
 
   useEffect(() => {
     if (!isReturningHome) return;
@@ -194,7 +195,7 @@ function DailyResultPage(): JSX.Element {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
       timeout = setTimeout(() => {
-        const {back, canGoBack, replace, shouldReplaceHomeOnReturn} =
+        const {back, canGoBack, dismissTo, shouldReplaceHomeOnReturn} =
           navigationArgsRef.current;
 
         if (!shouldReplaceHomeOnReturn && canGoBack()) {
@@ -202,7 +203,7 @@ function DailyResultPage(): JSX.Element {
           return;
         }
 
-        replace('/(tabs)');
+        dismissTo('/(tabs)');
       }, 120);
     });
 
@@ -442,7 +443,7 @@ function DailyResultPage(): JSX.Element {
             push({
               pathname: '/article-detail',
               params: {key: relatedArticle.key},
-            } as any);
+            });
           }}
         >
           <ArticleLinkCard>

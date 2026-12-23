@@ -25,7 +25,7 @@ import {logScreenView} from '../src/utils/analytics';
 import {savePendingSignInLink} from '../src/utils/signInLink';
 
 export default function SignIn(): JSX.Element {
-  const {navigate, back} = useRouter();
+  const {navigate, back, canGoBack, replace} = useRouter();
   const sendSignInLink = useMutation(api.emailAuth.sendSignInLink);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -107,7 +107,8 @@ export default function SignIn(): JSX.Element {
         <KeyboardAvoidingContainer behavior="padding" automaticOffset>
           <Header>
             <CustomPressable
-              onPress={() => back()}
+              // An invite link can open this screen with nothing behind it.
+              onPress={() => (canGoBack() ? back() : replace('/(tabs)'))}
               accessibilityLabel={t('common.cancel')}
               accessibilityRole="button"
               style={css`

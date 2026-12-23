@@ -1,17 +1,23 @@
 import React, {useRef, useCallback} from 'react';
-import {View, type ViewInstance} from 'react-native';
+import {Share, View, type ViewInstance} from 'react-native';
 import {Typography, useCPK} from 'cpk-ui';
 import {styled, css} from 'kstyled';
 import {captureRef} from 'react-native-view-shot';
 import {shareAsync} from 'expo-sharing';
-import {Share} from 'react-native';
+import {toast} from '@backpackapp-io/react-native-toast';
 import {t} from '../../STRINGS';
 import ButtonMartie from '../ButtonMartie';
 import {ImpactFeedbackStyle} from 'expo-haptics';
-import {TIER_EMOJIS, TIER_COLORS} from '../../utils/leagueTiers';
+import {
+  getLeagueTierName,
+  TIER_COLORS,
+  TIER_EMOJIS,
+} from '../../utils/leagueTiers';
 import {logEvent, LOG_EVENTS} from '../../utils/analytics';
 import SocialShareRow from './SocialShareRow';
 import {MARTIE_SHARE_URL} from '../../utils/constants';
+import {logError} from '../../utils/error';
+import {useAsync} from '../../hooks/useAsync';
 
 type Props = {
   tier: string;
@@ -35,7 +41,7 @@ export default function LeagueShareCard({
 
   const tierEmoji = TIER_EMOJIS[tier] || '🏆';
   const tierColor = TIER_COLORS[tier] || '#888';
-  const tierName = t(`league.${tier}` as any);
+  const tierName = getLeagueTierName(tier);
   const leagueTitle = `${tierName} ${t('league.title')}`;
   const rankLabel = t('league.rankAccessibility', {
     rank,
@@ -59,7 +65,7 @@ export default function LeagueShareCard({
     appUrl,
   ].join('\n');
 
-  const handleShareText = useCallback(async () => {
+  const shareCardText = useCallback(async () => {
     logEvent(LOG_EVENTS.SHARE_INITIATED, {
       source: 'league',
       variant: 'text',
@@ -67,16 +73,21 @@ export default function LeagueShareCard({
       rank,
       weeklyXp,
     });
-    const result = await Share.share({message: shareText});
-    if (result.action === Share.sharedAction) {
-      logEvent(LOG_EVENTS.SHARE_COMPLETED, {
-        source: 'league',
-        variant: 'text',
-      });
+    try {
+      const result = await Share.share({message: shareText});
+      if (result.action === Share.sharedAction) {
+        logEvent(LOG_EVENTS.SHARE_COMPLETED, {
+          source: 'league',
+          variant: 'text',
+        });
+      }
+    } catch (error) {
+      logError(error, 'share-card-text');
+      toast.error(t('error.tryAgain'));
     }
   }, [shareText, tier, rank, weeklyXp]);
 
-  const handleShareImage = useCallback(async () => {
+  const shareCardImage = useCallback(async () => {
     if (!cardRef.current) return;
     logEvent(LOG_EVENTS.SHARE_INITIATED, {
       source: 'league',
@@ -85,19 +96,28 @@ export default function LeagueShareCard({
       rank,
       weeklyXp,
     });
-    const uri = await captureRef(cardRef, {
-      format: 'png',
-      quality: 0.9,
-    });
-    await shareAsync(uri, {
-      mimeType: 'image/png',
-    });
-    // expo-sharing returns no action; this signals sheet closure, not actual share
-    logEvent(LOG_EVENTS.SHARE_SHEET_CLOSED, {
-      source: 'league',
-      variant: 'image',
-    });
+    try {
+      const uri = await captureRef(cardRef, {
+        format: 'png',
+        quality: 0.9,
+      });
+      await shareAsync(uri, {
+        mimeType: 'image/png',
+      });
+      // expo-sharing returns no action; this signals sheet closure, not actual share
+      logEvent(LOG_EVENTS.SHARE_SHEET_CLOSED, {
+        source: 'league',
+        variant: 'image',
+      });
+    } catch (error) {
+      logError(error, 'share-card-image');
+      toast.error(t('error.tryAgain'));
+    }
   }, [tier, rank, weeklyXp]);
+
+  // A second sheet cannot open while one is on screen.
+  const {execute: handleShareText} = useAsync(shareCardText);
+  const {execute: handleShareImage} = useAsync(shareCardImage);
 
   return (
     <View

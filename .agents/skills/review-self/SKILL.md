@@ -61,9 +61,9 @@ confirmation rounds until the result is stable.
 
 ## Act As A Fallback Reviewer
 
-When `$loop-review` or `$review-pr` invokes this skill because CodeRabbit has
-not covered the current PR head — it failed, it is not installed, or it simply
-has not answered — do not wait for it:
+When `$loop-review` or `$review-pr` invokes this skill because Gitdog has not
+reviewed the current PR head — it failed, or it has not answered — do not wait
+for it:
 
 - Run exactly one complete round against the supplied base, head SHA, and
   acceptance criteria. Keep the commit and push authority the caller supplied.

@@ -61,11 +61,12 @@ const isAmazonAppstoreBuild = process.env.AMAZON_APPSTORE === '1';
 const isHorizonOsBuild = process.env.HORIZON_OS === '1';
 const metaHorizonAppId =
   process.env.META_HORIZON_APP_ID ?? process.env.HORIZON_APP_ID;
-const HORIZON_BLOCKED_ANDROID_PERMISSIONS = [
+// Dependencies and the Expo template declare these, but no feature uses them:
+// images are shared from the app's cache and expo-audio only plays sounds.
+const BLOCKED_ANDROID_PERMISSIONS = [
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.ACCESS_NOTIFICATION_POLICY',
   'android.permission.CAMERA',
-  'android.permission.CAMERA_ROLL',
   'android.permission.RECORD_AUDIO',
   'android.permission.FOREGROUND_SERVICE_MICROPHONE',
   'android.permission.READ_EXTERNAL_STORAGE',
@@ -79,22 +80,8 @@ const HORIZON_BLOCKED_ANDROID_PERMISSIONS = [
   // Implied by Horizon SDK manifests that omit targetSdkVersion; Meta rejects it.
   'android.permission.READ_PHONE_STATE',
 ];
-const DEFAULT_ANDROID_PERMISSIONS = [
+const ANDROID_PERMISSIONS = [
   'RECEIVE_BOOT_COMPLETED',
-  'CAMERA',
-  'CAMERA_ROLL',
-  'READ_EXTERNAL_STORAGE',
-  'WRITE_EXTERNAL_STORAGE',
-  'NOTIFICATIONS',
-  'USER_FACING_NOTIFICATIONS',
-  'RECORD_AUDIO',
-  'MODIFY_AUDIO_SETTINGS',
-  'com.google.android.gms.permission.AD_ID',
-];
-const HORIZON_ANDROID_PERMISSIONS = [
-  'RECEIVE_BOOT_COMPLETED',
-  'NOTIFICATIONS',
-  'USER_FACING_NOTIFICATIONS',
   'MODIFY_AUDIO_SETTINGS',
   'com.google.android.gms.permission.AD_ID',
 ];
@@ -243,9 +230,11 @@ export default ({config}: ConfigContext): ExpoConfig => ({
     [
       'expo-audio',
       {
+        // Sounds are only played. The library still contains a recorder, and
+        // App Store uploads are refused without a text for it.
         microphonePermission:
-          'The app requests permission to access the microphone to enable voice input or recording features. By processing the user’s voice, it can provide functions such as voice commands or recordings. Users can revoke this permission at any time from the settings.',
-        recordAudioAndroid: !isHorizonOsBuild,
+          'Martie only plays sounds and does not record audio.',
+        recordAudioAndroid: false,
         enableBackgroundPlayback: false,
       },
     ],
@@ -361,14 +350,8 @@ export default ({config}: ConfigContext): ExpoConfig => ({
   android: {
     userInterfaceStyle: 'automatic',
     googleServicesFile: './google-services.json',
-    blockedPermissions: isHorizonOsBuild
-      ? HORIZON_BLOCKED_ANDROID_PERMISSIONS
-      : undefined,
-    permissions: [
-      ...(isHorizonOsBuild
-        ? HORIZON_ANDROID_PERMISSIONS
-        : DEFAULT_ANDROID_PERMISSIONS),
-    ],
+    blockedPermissions: BLOCKED_ANDROID_PERMISSIONS,
+    permissions: ANDROID_PERMISSIONS,
     package: 'dev.hyo.martie',
     adaptiveIcon: {
       foregroundImage: './assets/icon_round.png',

@@ -31,14 +31,15 @@ export default function SendLetter(): JSX.Element {
   const [letter, setLetter] = useState('');
   const normalizedLetter = letter.trim();
   const {theme} = useCPK();
-  const {back} = useRouter();
+  const {back, canGoBack, replace} = useRouter();
   const sendInquiry = useMutation(api.actions.sendInquiry);
   const {execute, loading} = useAsync(async () => {
     try {
       await sendInquiry({message: normalizedLetter});
       toast.success(t('inquiry.successMessage'));
       setLetter('');
-      back();
+      if (canGoBack()) back();
+      else replace('/(tabs)');
     } catch {
       toast.error(t('inquiry.failedMessage'));
     }

@@ -65,12 +65,18 @@ export default function TabArticleMobile(): JSX.Element {
     ]);
   }, [articles]);
 
-  const langData = useQuery(
+  const latestLangData = useQuery(
     api.articleLanguage.queries.getByKeysAndLanguage,
     articleKeys.length > 0
       ? {keys: articleKeys, language: articleLang}
       : 'skip',
   );
+  // Every new page changes the query and empties its result for a moment.
+  // Keep the last titles, or the whole list would go blank while it loads.
+  const [langData, setLangData] = useState(latestLangData);
+  if (latestLangData && latestLangData !== langData) {
+    setLangData(latestLangData);
+  }
 
   const langMap = useMemo(() => {
     if (!langData) return new Map<string, string>();
@@ -349,7 +355,9 @@ export default function TabArticleMobile(): JSX.Element {
       data={articles as ArticleListItem[]}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
-      ListHeaderComponent={renderHeader}
+      // An element, not the function: a new function would remount the header
+      // and scroll its category row back.
+      ListHeaderComponent={renderHeader()}
       ListEmptyComponent={renderEmpty}
       ListFooterComponent={renderFooter}
       onEndReached={handleLoadMore}

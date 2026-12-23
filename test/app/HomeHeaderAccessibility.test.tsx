@@ -15,8 +15,10 @@ const mockUpdateBulbCount = jest.fn();
 let mockDailyChallenge: object | null | undefined = null;
 let mockIsAuthenticated = true;
 let mockGuestDaily: string | undefined;
+let mockLastDaily: string | undefined;
 let mockBulbCount = 3;
 let mockBulbLoading = false;
+let mockIsPremium = false;
 const mockAlertDialogClose = jest.fn();
 const mockAlertDialogOpen = jest.fn();
 
@@ -135,7 +137,11 @@ jest.mock('react-native-mmkv', () => ({
   })),
   useMMKVBoolean: () => [false, jest.fn()],
   useMMKVString: (key: string) => [
-    key === 'GuestDailyResult' ? mockGuestDaily : undefined,
+    key === 'GuestDailyResult'
+      ? mockGuestDaily
+      : key === 'LastDailyCompletionSummary'
+        ? mockLastDaily
+        : undefined,
     jest.fn(),
   ],
 }));
@@ -217,7 +223,6 @@ jest.mock('../../src/STRINGS', () => ({
   getLocale: () => 'en',
   t: (key: string, params?: Record<string, number>) => {
     const strings: Record<string, string> = {
-      'article.title': 'Knowledge Blog',
       'common.changeDisplayName': 'Change Display Name',
       'common.cleverIndex': 'Clever Index',
       'common.dailyCheckInReward': 'Daily reward',
@@ -240,7 +245,6 @@ jest.mock('../../src/STRINGS', () => ({
       'league.loginRequired': 'Sign in required',
       'my.hallOfFame': 'Hall of Fame',
       'my.hallOfFameDescription': 'Who knows the most common sense?',
-      'my.preparingHallOfFame': 'Preparing Hall of Fame',
       'my.userName': '{name}',
       'purchase.certifiedBadgeTitle': 'Certified Badge',
       'purchase.certifiedBadgeToast': 'Thanks for certifying',
@@ -295,7 +299,7 @@ jest.mock('../../src/stores/userStore', () => ({
   useUserStore: (selector?: any) => {
     const state = {
       hasCertifiedBadge: true,
-      isPremium: false,
+      isPremium: mockIsPremium,
     };
 
     return selector ? selector(state) : state;
@@ -317,11 +321,20 @@ jest.mock('../../src/uis/DailyChallenge/DailyStreakBanner', () => ({
   default: () => null,
 }));
 
-jest.mock('../../src/uis/DailyChallenge/DailyChallengeCard', () => ({
-  DailyChallengeCardSkeleton: () => null,
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('../../src/uis/DailyChallenge/DailyChallengeCard', () => {
+  const React = jest.requireActual('react');
+  const {TouchableOpacity} = jest.requireActual('react-native');
+
+  return {
+    DailyChallengeCardSkeleton: () => null,
+    __esModule: true,
+    default: ({onShare}: {onShare: () => void}) =>
+      React.createElement(TouchableOpacity, {
+        accessibilityLabel: 'Share daily',
+        onPress: onShare,
+      }),
+  };
+});
 
 jest.mock('../../src/uis/League/LeagueProgressCard', () => ({
   __esModule: true,
@@ -358,6 +371,7 @@ jest.mock('../../src/icons', () => ({
 import TabIndexMobile from '../../app/_Tabs/TabIndex/TabIndexMobile';
 // eslint-disable-next-line import/first
 import TabIndexTablet from '../../app/_Tabs/TabIndex/TabIndexTablet';
+// eslint-disable-next-line import/first
 import {
   cancelStreakReminderNotification,
   createStreakReminderNotification,
@@ -369,8 +383,6 @@ import CustomHeader from '../../app/_Tabs/components/CustomHeader';
 // eslint-disable-next-line import/first
 import SectionHeader from '../../app/_Tabs/components/SectionHeader';
 // eslint-disable-next-line import/first
-import ArticleHeader from '../../app/_Tabs/components/ArticleHeader';
-// eslint-disable-next-line import/first
 import DiscoverHeader from '../../app/_Tabs/components/DiscoverHeader';
 
 describe('home and header accessibility', () => {
@@ -378,6 +390,7 @@ describe('home and header accessibility', () => {
     jest.clearAllMocks();
     mockBulbCount = 3;
     mockBulbLoading = false;
+    mockIsPremium = false;
   });
 
   it('does not overwrite purchased bulbs while the server balance loads', async () => {
@@ -451,6 +464,96 @@ describe('home and header accessibility', () => {
     },
   );
 
+  it.each([
+    ['mobile', TabIndexMobile],
+    ['tablet', TabIndexTablet],
+  ])(
+    'keeps the quiz button outside the level button on %s',
+    async (_layout, Home) => {
+      const home = await render(<Home />);
+      const quizButton = home.getByLabelText('Take a Quiz');
+
+      // iOS reads a button as one element and hides whatever is inside it.
+      for (let node = quizButton.parent; node; node = node.parent) {
+        expect(node.props.accessibilityRole).not.toBe('button');
+      }
+
+      await fireEvent.press(quizButton);
+      expect(mockStartStandardQuiz).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['mobile', TabIndexMobile],
+    ['tablet', TabIndexTablet],
+  ])(
+    'opens the daily quiz once for a double tap on the return card on %s',
+    async (_layout, Home) => {
+      const dayMs = 24 * 60 * 60 * 1000;
+      mockDailyChallenge = {isCompleted: false, quizzes: []};
+      mockLastDaily = JSON.stringify({
+        completedAt: new Date(Date.now() - dayMs).toISOString(),
+        correctCount: 3,
+        date: new Date(Date.now() - dayMs).toISOString().split('T')[0],
+        totalQuestions: 5,
+        wrongCount: 2,
+      });
+      const home = await render(<Home />);
+      const button = home.getByLabelText('home.returnLoopButton');
+
+      await fireEvent.press(button);
+      await fireEvent.press(button);
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/daily-quiz');
+      expect(home.getByText('home.returnLoopBody')).toBeTruthy();
+
+      // A perfect score leaves no mistakes to talk about.
+      mockLastDaily = JSON.stringify({
+        ...JSON.parse(mockLastDaily),
+        correctCount: 5,
+        wrongCount: 0,
+      });
+      await home.unmount();
+      const perfect = await render(<Home />);
+      expect(perfect.getByText('home.returnLoopTitle')).toBeTruthy();
+      expect(perfect.queryByText('home.returnLoopBody')).toBeNull();
+
+      mockDailyChallenge = null;
+      mockLastDaily = undefined;
+    },
+  );
+
+  it.each([
+    ['mobile', TabIndexMobile],
+    ['tablet', TabIndexTablet],
+  ])('shares which answers a guest got right on %s', async (_layout, Home) => {
+    mockIsAuthenticated = false;
+    mockDailyChallenge = {isCompleted: false, quizzes: []};
+    mockGuestDaily = JSON.stringify({
+      date: new Date().toISOString().split('T')[0],
+      results: [
+        {quizId: 'quiz-1', isCorrect: false},
+        {quizId: 'quiz-2', isCorrect: true},
+      ],
+    });
+    const home = await render(<Home />);
+
+    await fireEvent.press(home.getByLabelText('Share daily'));
+    expect(mockNavigate).toHaveBeenCalledWith({
+      pathname: '/daily-result',
+      params: expect.objectContaining({
+        answers: '01',
+        correctCount: '1',
+        totalQuestions: '2',
+      }),
+    });
+
+    mockGuestDaily = undefined;
+    mockDailyChallenge = null;
+    mockIsAuthenticated = true;
+  });
+
   it('announces My header badge and display-name edit controls', async () => {
     const {getByLabelText} = await render(<MyCustomHeader />);
 
@@ -499,6 +602,15 @@ describe('home and header accessibility', () => {
     );
   });
 
+  it('offers premium players no ad', async () => {
+    mockIsPremium = true;
+    const {getByLabelText} = await render(<CustomHeader />);
+
+    await fireEvent.press(getByLabelText('Charge the bulb, 3 Bulbs'));
+    expect(mockAlertDialogOpen).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith('purchase.unlimitedBulbs');
+  });
+
   it('announces the Hall of Fame section with rank and feather context', async () => {
     const {getByLabelText} = await render(<SectionHeader />);
     const hallOfFame = getByLabelText(
@@ -512,12 +624,7 @@ describe('home and header accessibility', () => {
     expect(mockPush).toHaveBeenCalledWith('/hall-of-fame');
   });
 
-  it('announces article and discover tab titles as headers', async () => {
-    const articleHeader = await render(<ArticleHeader />);
-    const articleTitle = articleHeader.getByText('Knowledge Blog');
-
-    expect(articleTitle.props.accessibilityRole).toBe('header');
-
+  it('announces the discover tab title as a header', async () => {
     const discoverHeader = await render(<DiscoverHeader />);
     const discoverTitle = discoverHeader.getByText('Discover');
 

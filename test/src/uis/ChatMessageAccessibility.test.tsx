@@ -1,4 +1,5 @@
-import {render} from '@testing-library/react-native';
+import {fireEvent, render} from '@testing-library/react-native';
+import {openURL} from 'expo-linking';
 import React from 'react';
 import {ThemeProvider} from 'kstyled';
 
@@ -132,5 +133,24 @@ describe('Chat message accessibility', () => {
 
     expect(emptyPlaceholder.props.accessibilityRole).toBe('progressbar');
     expect(emptyPlaceholder.props.accessibilityState).toEqual({busy: true});
+  });
+
+  it('opens links with and without a scheme', async () => {
+    const {getByText} = await renderWithTheme(
+      <ChatMessageListItem
+        item={chatMessage({
+          message: 'Read www.example.com today',
+          reply: 'Open http://martie.example now',
+        })}
+      />,
+    );
+
+    await fireEvent.press(getByText('www.example.com'));
+    await fireEvent.press(getByText('http://martie.example'));
+
+    expect((openURL as jest.Mock).mock.calls).toEqual([
+      ['https://www.example.com'],
+      ['http://martie.example'],
+    ]);
   });
 });

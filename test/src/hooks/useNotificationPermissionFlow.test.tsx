@@ -3,7 +3,10 @@ import {render, waitFor} from '@testing-library/react-native';
 import notifee, {AuthorizationStatus} from '@notifee/react-native';
 import {storage, Storage} from '../../../src/utils/storage';
 import {ensureFirstLaunchTimestamp} from '../../../src/utils/acquisition';
-import {requestNotificationPermission} from '../../../src/utils/notifee';
+import {
+  createNextDailyReadyNotification,
+  requestNotificationPermission,
+} from '../../../src/utils/notifee';
 import {
   requestFirstDailyNotificationPermission,
   useNotificationPermissionFlow,
@@ -22,6 +25,7 @@ jest.mock('@notifee/react-native', () => ({
 }));
 
 jest.mock('../../../src/utils/notifee', () => ({
+  createNextDailyReadyNotification: jest.fn(() => Promise.resolve()),
   requestNotificationPermission: jest.fn(),
 }));
 
@@ -37,11 +41,13 @@ jest.mock('../../../src/utils/storage', () => ({
   storage: {
     getBoolean: jest.fn(),
     getNumber: jest.fn(),
+    getString: jest.fn(),
     set: jest.fn(),
   },
   Storage: {
     DidFinishFirstDaily: 'DidFinishFirstDaily',
     FirstLaunchAt: 'FirstLaunchAt',
+    LastDailyCompletionSummary: 'LastDailyCompletionSummary',
     NotiPermissionAskedAt: 'NotiPermissionAskedAt',
     NotiPermissionAskCount: 'NotiPermissionAskCount',
     NotiPermissionGranted: 'NotiPermissionGranted',
@@ -63,6 +69,10 @@ function setStorageRead(values: Record<string, unknown>) {
   (storage.getBoolean as jest.Mock).mockImplementation((key: string) => {
     const value = values[key];
     return typeof value === 'boolean' ? value : undefined;
+  });
+  (storage.getString as jest.Mock).mockImplementation((key: string) => {
+    const value = values[key];
+    return typeof value === 'string' ? value : undefined;
   });
 }
 
@@ -164,4 +174,39 @@ describe('useNotificationPermissionFlow', () => {
     });
     expect(requestNotificationPermission).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['schedules the next daily reminder', 0, [[{wrongCount: 2}]]],
+    ['skips a result from an earlier day', 2, []],
+  ])(
+    'when a retry is granted, %s',
+    async (_name, daysAgo, expectedCalls) => {
+      const now = 1700000000000;
+      jest.useFakeTimers({now, doNotFake: ['setImmediate', 'setTimeout']});
+      jest.spyOn(Date, 'now').mockReturnValue(now);
+      (requestNotificationPermission as jest.Mock).mockResolvedValue(true);
+      const completedAt = new Date(now - daysAgo * ONE_DAY_MS).toISOString();
+      setStorageRead({
+        [Storage.NotiPermissionAskCount]: 1,
+        [Storage.NotiPermissionAskedAt]: now - ONE_DAY_MS - 1,
+        [Storage.LastDailyCompletionSummary]: JSON.stringify({
+          date: completedAt.split('T')[0],
+          completedAt,
+          correctCount: 3,
+          totalQuestions: 5,
+          wrongCount: 2,
+        }),
+      });
+
+      await render(<HookHarness />);
+
+      await waitFor(() => {
+        expect(storage.getString).toHaveBeenCalled();
+      });
+      expect(
+        (createNextDailyReadyNotification as jest.Mock).mock.calls,
+      ).toEqual(expectedCalls);
+      jest.useRealTimers();
+    },
+  );
 });

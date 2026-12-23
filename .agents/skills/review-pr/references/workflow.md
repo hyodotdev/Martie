@@ -22,7 +22,7 @@ When reviewing, check these project-specific rules:
 - **Convex schema**: Table definitions in `convex/schema/`, imported in `convex/schema.ts`
 - **i18n**: All user-facing strings must be in `assets/langs/` (9 languages: en, ko, ja, de, es, fr, th, tw, vi)
 - **Responsive**: Use `isTablet` from `useCPK()` for tablet-specific layouts
-- **Styling**: Use `@emotion/native` styled components and `css` template literals
+- **Styling**: Use `styled` and `css` template literals from `kstyled`
 - **Stores**: Zustand stores in `src/stores/`
 
 ## Response Rules (CRITICAL)

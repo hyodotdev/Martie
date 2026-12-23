@@ -7,7 +7,6 @@ type Props = {
   strokeWidth?: number;
   width?: number;
   height?: number;
-  fillColor?: string;
 };
 
 export default function TabIndexSvgIcon({
@@ -15,7 +14,6 @@ export default function TabIndexSvgIcon({
   strokeWidth = 3,
   width = 36,
   height = 36,
-  fillColor = 'none',
 }: Props): JSX.Element {
   return (
     <Container>

@@ -63,7 +63,7 @@ jest.mock('@shopify/flash-list', () => {
       React.createElement(
         View,
         null,
-        ListHeaderComponent ? React.createElement(ListHeaderComponent) : null,
+        ListHeaderComponent ?? null,
         data.length > 0
           ? data.map((item: {key: string}, index: number) =>
               React.createElement(
@@ -248,6 +248,43 @@ describe('Discover article accessibility', () => {
       params: {key: 'article-1'},
       pathname: '/article-detail',
     });
+  });
+
+  it('never lists a category as both a strength and a weakness', async () => {
+    mockUseQuery.mockImplementation((query) => {
+      if (query === 'quizResult.query.getResultsStatsByCategory') {
+        return [
+          {categoryName: 'BASIC_SCIENCE', winRate: 80},
+          {categoryName: 'WORLD_HISTORY', winRate: 40},
+          {categoryName: 'SPORTS', winRate: 60},
+        ];
+      }
+      if (query === 'reviewQueue.queries.getPendingCount') return 0;
+      if (query === 'article.queries.list') return [];
+      return undefined;
+    });
+
+    const {getAllByText} = await render(<TabDiscoverMobile />);
+
+    expect(getAllByText('Science (80%)')).toHaveLength(1);
+    expect(getAllByText('SPORTS (60%)')).toHaveLength(1);
+    expect(getAllByText('History (40%)')).toHaveLength(1);
+  });
+
+  it('keeps article titles while the next page loads', async () => {
+    const view = await render(<TabArticleMobile />);
+    expect(view.getByText('How stars form')).toBeTruthy();
+
+    mockUsePaginatedQuery.mockReturnValue({
+      isLoading: false,
+      loadMore: jest.fn(),
+      results: [article, {...article, _id: 'article-id-2', key: 'article-2'}],
+      status: 'CanLoadMore',
+    });
+    mockUseQuery.mockReturnValue(undefined);
+    await view.rerender(<TabArticleMobile />);
+
+    expect(view.getByText('How stars form')).toBeTruthy();
   });
 
   it('announces the discover skeleton as one busy progress indicator', async () => {

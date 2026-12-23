@@ -16,13 +16,17 @@ import {
   getPremiumPlanForSubscriptionId,
   getSubscriptionPlanProductId,
   isActiveSubscriptionPurchase,
+  type PurchaseLike,
 } from '../utils/iapEntitlements';
 
 interface UserState {
   isPremium: boolean;
+  /** The plan this device's store account owns, if any. */
   premiumPlan: 'monthly' | 'yearly' | null;
+  /** Premium the server verified, possibly bought in another store. */
+  hasServerPremium: boolean;
   hasCertifiedBadge: boolean;
-  setPremiumPlan: (plan: 'monthly' | 'yearly' | null) => void;
+  setServerPremium: (active: boolean) => void;
   setCertifiedBadge: (owned: boolean) => void;
   checkPremium: () => Promise<void>;
 }
@@ -34,10 +38,12 @@ export const useUserStore = create<UserState>()(
   immer((set) => ({
     isPremium: false,
     premiumPlan: null,
+    hasServerPremium: false,
     hasCertifiedBadge: false,
-    setPremiumPlan: (plan) =>
+    setServerPremium: (active) =>
       set((state) => {
-        state.premiumPlan = plan;
+        state.hasServerPremium = active;
+        state.isPremium = active || state.premiumPlan !== null;
       }),
     setCertifiedBadge: (owned) =>
       set((state) => {
@@ -45,8 +51,8 @@ export const useUserStore = create<UserState>()(
       }),
 
     checkPremium: async () => {
-      let activeSubs: any[] = [];
-      let availablePurchases: any[] = [];
+      let activeSubs: PurchaseLike[] = [];
+      let availablePurchases: PurchaseLike[] = [];
       let availablePurchasesLoaded = false;
       let queryError: unknown = null;
 
@@ -85,7 +91,9 @@ export const useUserStore = create<UserState>()(
         getSubscriptionPlanProductId(activePurchase) ||
         null;
       const badgeOwned = availablePurchases.some(
-        (purchase) => purchase.productId === CERTIFIED_BADGE_SKU,
+        (purchase) =>
+          purchase.productId === CERTIFIED_BADGE_SKU &&
+          purchase.purchaseState !== 'pending',
       );
 
       // 로깅
@@ -97,7 +105,8 @@ export const useUserStore = create<UserState>()(
 
       // 상태 업데이트
       set((state) => {
-        const nextIsPremium = !!activeSubscriptionProductId;
+        const nextIsPremium =
+          !!activeSubscriptionProductId || state.hasServerPremium;
         const nextPremiumPlan = activeSubscriptionProductId
           ? getPremiumPlanForSubscriptionId(activeSubscriptionProductId)
           : null;

@@ -1,22 +1,9 @@
 import React, {useCallback} from 'react';
-import {
-  Linking,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {restartApp} from '@codemagic/react-native-patch';
 
 import {t} from '../STRINGS';
-import {APP_STORE_URLS, MARTIE_SHARE_URL} from '../utils/constants';
-
-const STORE_URL_OPTIONS = {
-  ...APP_STORE_URLS,
-  web: MARTIE_SHARE_URL,
-  default: MARTIE_SHARE_URL,
-};
+import {openMartieStore} from '../utils/storeLinks';
 
 function FallbackComponent(): JSX.Element {
   const handleReload = useCallback(() => {
@@ -26,12 +13,7 @@ function FallbackComponent(): JSX.Element {
   }, []);
 
   const handleOpenStore = useCallback(() => {
-    const appStoreUrl = Platform.select(STORE_URL_OPTIONS);
-    if (!appStoreUrl) return;
-
-    void Linking.openURL(appStoreUrl).catch(() => {
-      // Keep the fallback visible if the store cannot be opened.
-    });
+    void openMartieStore();
   }, []);
 
   return (

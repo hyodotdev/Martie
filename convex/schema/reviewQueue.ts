@@ -9,5 +9,6 @@ export const reviewQueueTable = defineTable({
   createdAt: v.string(),
 })
   .index('by_userId', ['userId'])
+  .index('by_quizId', ['quizId'])
   .index('by_user_and_quiz', ['userId', 'quizId'])
   .index('by_user_and_next', ['userId', 'nextReviewAt']);

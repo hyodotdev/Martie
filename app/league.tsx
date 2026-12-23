@@ -16,7 +16,11 @@ import {api} from '../convex/_generated/api';
 import {canPromote} from '../convex/league/logic';
 import CustomLoadingIndicator from '../src/uis/CustomLoadingIndicator';
 import {logScreenView} from '../src/utils/analytics';
-import {TIER_EMOJIS, TIER_COLORS} from '../src/utils/leagueTiers';
+import {
+  getLeagueTierName,
+  TIER_COLORS,
+  TIER_EMOJIS,
+} from '../src/utils/leagueTiers';
 import LeagueShareCard from '../src/uis/ShareCard/LeagueShareCard';
 
 type LeagueMember = {
@@ -87,7 +91,7 @@ function LeaguePage(): JSX.Element {
   }
 
   const tierEmoji = TIER_EMOJIS[myLeague.tier] || '🏆';
-  const tierName = t(`league.${myLeague.tier}` as any);
+  const tierName = getLeagueTierName(myLeague.tier);
   const rankAccessibilityLabel = t('league.rankAccessibility', {
     rank: myLeague.myRank,
     total: myLeague.totalMembers,

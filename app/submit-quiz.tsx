@@ -22,6 +22,7 @@ import {useMutation, useQuery} from 'convex/react';
 import {toast} from '@backpackapp-io/react-native-toast';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {logScreenView} from '../src/utils/analytics';
+import {logError} from '../src/utils/error';
 import {categoriesMap} from '../src/utils/categoriesMap';
 import {withErrorBoundary} from '../src/hoc/withErrorBoundary';
 
@@ -31,6 +32,9 @@ const QUIZ_LANGUAGE_MAP: Record<string, 'en' | 'ko' | 'ja'> = {
   en: 'en',
 };
 
+// The server refuses anything shorter.
+const QUESTION_MIN_LENGTH = 5;
+
 const FOOTER_TOP_PADDING = 12;
 const FOOTER_BOTTOM_PADDING = 12;
 const FOOTER_HORIZONTAL_MARGIN = 28;
@@ -39,7 +43,7 @@ const EXTRA_SCROLL_BOTTOM_PADDING = 16;
 
 function SubmitQuizPage(): JSX.Element {
   const {theme} = useCPK();
-  const {back} = useRouter();
+  const {back, canGoBack, replace} = useRouter();
   const {bottom} = useSafeAreaInsets();
   const submitQuiz = useMutation(api.quizSubmission.mutations.submitQuiz);
   const footerBottomPadding = bottom + FOOTER_BOTTOM_PADDING;
@@ -71,9 +75,10 @@ function SubmitQuizPage(): JSX.Element {
   const selectedCategory = categoriesMap.find(
     (cat) => cat.name === selectedCategoryName,
   );
+  const isQuestionLongEnough = question.trim().length >= QUESTION_MIN_LENGTH;
   const canSubmit =
     !!selectedCategoryName &&
-    !!question.trim() &&
+    isQuestionLongEnough &&
     answerIndex !== null &&
     options.every((o) => !!o.trim());
   const isSubmitDisabled = !canSubmit || loading;
@@ -87,7 +92,11 @@ function SubmitQuizPage(): JSX.Element {
   };
 
   const handleSubmit = async () => {
-    if (!selectedCategoryName || !question.trim() || answerIndex === null) {
+    if (
+      !selectedCategoryName ||
+      !isQuestionLongEnough ||
+      answerIndex === null
+    ) {
       toast.error(t('submitQuiz.validationError'));
       return;
     }
@@ -123,11 +132,11 @@ function SubmitQuizPage(): JSX.Element {
       });
 
       toast.success(t('submitQuiz.success'));
-      back();
+      if (canGoBack()) back();
+      else replace('/(tabs)');
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : t('error.message');
-      toast.error(message);
+      logError(error, 'submit-quiz');
+      toast.error(t('error.message'));
     } finally {
       setLoading(false);
     }
@@ -181,6 +190,10 @@ function SubmitQuizPage(): JSX.Element {
                 {categoriesMap.map((cat) => (
                   <CategoryChip
                     key={cat.name}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: selectedCategoryName === cat.name,
+                    }}
                     onPress={() => setSelectedCategoryName(cat.name)}
                     $selected={selectedCategoryName === cat.name}
                   >
@@ -213,6 +226,13 @@ function SubmitQuizPage(): JSX.Element {
                 onBlur={() => setFocusedField(null)}
                 onFocus={() => setFocusedField('question')}
               />
+              {question.trim() && !isQuestionLongEnough ? (
+                <FieldHint>
+                  {t('submitQuiz.questionTooShort', {
+                    count: QUESTION_MIN_LENGTH,
+                  })}
+                </FieldHint>
+              ) : null}
             </Section>
 
             <Section>
@@ -228,6 +248,9 @@ function SubmitQuizPage(): JSX.Element {
                     $focused={focusedField === `option-${index}`}
                   >
                     <AnswerButton
+                      accessibilityLabel={`${t('submitQuiz.selectCorrectAnswer')}, ${String.fromCharCode(65 + index)}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{checked: answerIndex === index}}
                       onPress={() => setAnswerIndex(index)}
                       $selected={answerIndex === index}
                     >
@@ -347,6 +370,10 @@ const Counter = styled(Typography.Body4)`
   flex-shrink: 1;
   color: ${({theme}) => theme.text.placeholder};
   text-align: right;
+`;
+
+const FieldHint = styled(Typography.Body4)`
+  color: ${({theme}) => theme.role.danger};
 `;
 
 const CategoryRail = styled(ScrollView)`

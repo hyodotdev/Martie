@@ -17,6 +17,7 @@ import {api} from '../../convex/_generated/api';
 import type {Id} from '../../convex/_generated/dataModel';
 import {t} from '../../src/STRINGS';
 import {categoriesMap} from '../../src/utils/categoriesMap';
+import {logError} from '../../src/utils/error';
 import {withErrorBoundary} from '../../src/hoc/withErrorBoundary';
 import CustomLoadingIndicator from '../../src/uis/CustomLoadingIndicator';
 
@@ -89,7 +90,8 @@ function AdminQuizSubmissionDetailPage(): JSX.Element {
       await approveSubmission({submissionId: submission._id});
       toast.success(t('adminQuizSubmissions.approveSuccess'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('error.message'));
+      logError(error, 'approve-quiz-submission');
+      toast.error(t('error.message'));
     } finally {
       setLoading(false);
     }

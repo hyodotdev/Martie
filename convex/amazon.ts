@@ -21,6 +21,7 @@ type AmazonReceipt = {
   termSku?: unknown;
   productType?: unknown;
   cancelDate?: unknown;
+  renewalDate?: unknown;
   testTransaction?: unknown;
 };
 
@@ -36,6 +37,8 @@ export const verifyAmazonPurchase = action({
     amazonUserId: v.string(),
     amount: v.optional(v.number()),
     currency: v.optional(v.string()),
+    // Refreshes a renewed subscription; never grants an unrecorded receipt.
+    renewalOnly: v.optional(v.boolean()),
   },
   handler: async (
     ctx,
@@ -114,6 +117,10 @@ export const verifyAmazonPurchase = action({
         amount: args.amount ?? 0,
         currency: args.currency ?? 'USD',
         sandbox,
+        ...(typeof receipt.renewalDate === 'number'
+          ? {renewalTimeMillis: receipt.renewalDate}
+          : {}),
+        ...(args.renewalOnly ? {renewalOnly: true} : {}),
       },
     );
   },

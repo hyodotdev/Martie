@@ -76,12 +76,12 @@ Record the Patch release labels, deployment, binary version and messages
 
 1. Require `$review-self` and `$review-pr` stability, successful CI, a clean
    worktree, and a mergeable approved target.
-2. Run `bun lint:all`, `bun tsc --noEmit`, `bun run test -- --runInBand`,
+2. Run `bun lint:all`, `bun tsc --noEmit`, `bun run test` (jest in band),
    `npx expo-doctor`, and `git diff --check` when their fingerprints changed.
-3. Use `$e2e-test` for Android and the equivalent Maestro/simulator flow for iOS.
-   Verify launch, daily quiz completion, purchase-screen transition, and Hall of
-   Fame. Defer real IAP transactions to physical devices unless explicitly
-   authorized and available.
+3. Use `$e2e-test` on a physical Android device and a physical iPhone; emulator
+   and simulator runs do not count. Verify launch, daily quiz completion,
+   purchase-screen transition, and Hall of Fame. Use `$purchase-e2e` for real
+   store purchases with sandbox or tester accounts.
 4. For native releases, build on Codemagic (OpenIAP team, app `Martie`) from the
    exact merged commit: run the GitHub **Release** workflow with kind `store`
    (it tags `v<package.json version>` and creates the GitHub Release), publish
@@ -164,12 +164,12 @@ Before a store step, confirm access read-only with `asc check`, `asc inspect
 
 1. Store uploads come from the Codemagic tag workflows `android-production`
    and `ios-production`, which submit with the `codemagic` EAS profile: a Play
-   internal draft and a TestFlight build. Do not use the local
-   `bun eas:prod:submit*` scripts for a release: their `production` profile
+   internal draft and a TestFlight build. Never release with
+   `eas submit --profile production` or `eas build --auto-submit`: that profile
    sends Android straight to the production track at 100%, without the
    localized notes and without the checks below.
-2. Confirm the selected EAS build IDs rather than assuming `--latest` points to
-   the intended commit.
+2. If you ever submit an EAS build by hand, name its exact build ID; `--latest`
+   can point to another commit.
 3. Move the Android internal draft to production with the shared Play
    service account in `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`. First confirm on
    the public listing that the previous release is live (`docs/STORES.md`):
@@ -232,7 +232,7 @@ Include:
 - version, merge SHA, EAS build IDs, source SHAs, and artifact links;
 - AAB/IPA inspection results;
 - E2E and verification summaries;
-- Expo update IDs when OTA was used;
+- Codemagic Patch release labels when OTA was used;
 - per-store upload, review, approval, and release states;
 - release-note text and any remaining manual action.
 

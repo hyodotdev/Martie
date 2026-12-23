@@ -10,6 +10,7 @@ import {View, ActivityIndicator} from 'react-native';
 import {api} from '@/convex/_generated/api';
 import {PaginatedQueryReference, usePaginatedQuery} from 'convex/react';
 import {getLocale, t} from '@/src/STRINGS';
+import CustomLoadingIndicator from '../src/uis/CustomLoadingIndicator';
 import QuizResultItem from '../src/uis/QuizResultItem';
 
 const LIST_SIZE = 20;
@@ -78,6 +79,15 @@ export default function QuizResults(): JSX.Element {
     );
   };
 
+  if (status === 'LoadingFirstPage') {
+    return (
+      <>
+        <Stack.Screen options={{title: ''}} />
+        <CustomLoadingIndicator />
+      </>
+    );
+  }
+
   return (
     <Container>
       <Stack.Screen options={{title: ''}} />
@@ -95,6 +105,16 @@ export default function QuizResults(): JSX.Element {
           padding: 24px;
         `}
         ListHeaderComponent={ListHeader}
+        ListEmptyComponent={
+          <Typography.Body2
+            style={css`
+              padding: 40px 0;
+              text-align: center;
+            `}
+          >
+            {t('discover.noStats')}
+          </Typography.Body2>
+        }
         ListFooterComponent={ListFooter}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}

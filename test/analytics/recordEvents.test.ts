@@ -128,6 +128,17 @@ describe('anonymous product event ingestion', () => {
     });
   });
 
+  it('keeps the good events of a device whose clock ran ahead', async () => {
+    const {ctx, rows} = testDatabase();
+    const nextMonth = Date.now() + 30 * 86_400_000;
+    await record(ctx, {
+      ...batch([event('visit', nextMonth), event('visit', Date.now())]),
+      firstSeenAt: nextMonth,
+    });
+    expect(rows.analyticsVisitors[0].firstSeenDay).toBe('2026-10-16');
+    expect(rows.analyticsVisitorDays).toHaveLength(1);
+  });
+
   it('uses the earliest completion when delayed offline batches arrive out of order', async () => {
     const {ctx, rows} = testDatabase();
     await record(

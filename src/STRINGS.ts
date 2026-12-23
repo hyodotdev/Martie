@@ -1,6 +1,10 @@
 import type {ComponentProps} from 'react';
 import type {Icon} from 'cpk-ui';
-import * as Localization from 'expo-localization';
+import {
+  getDeviceLocale,
+  isSupportedLocale,
+  type SupportedLocale,
+} from './utils/locales';
 import {storage, Storage} from './utils/storage';
 
 import en from '../assets/langs/en.json';
@@ -23,17 +27,14 @@ i18n.defaultLocale = 'en';
 i18n.enableFallback = true;
 
 // Check for stored locale first, then fall back to device locale
-const getInitialLocale = (): string => {
+const getInitialLocale = (): SupportedLocale => {
   const storedLocale = storage.getString(Storage.Locale);
-  if (storedLocale) {
-    return storedLocale;
-  }
-  return Localization.getLocales()[0].languageCode || 'en';
+  return isSupportedLocale(storedLocale) ? storedLocale : getDeviceLocale();
 };
 
 i18n.locale = getInitialLocale();
 
-export const getLocale = (): 'en' | 'ko' | 'ja' | 'de' | 'es' | 'fr' | 'th' | 'tw' | 'vi' => i18n.locale.slice(0, 2);
+export const getLocale = (): SupportedLocale => i18n.locale;
 
 export const capitalize = (
   str: string,

@@ -10,6 +10,14 @@ module.exports = defineConfig([
     ignores: [
       '**/*.js',
       'node_modules/',
+      '.claude/',
+      'android/',
+      'ios/',
+      // They have their own packages.
+      'apps/vega/',
+      'programs/',
+      // Needs seed files that are not in the repository.
+      'scripts/quizzesOrganizer.ts',
       'assets/langs/meta/',
       // types
       '**/*.d.ts',
@@ -89,7 +97,6 @@ module.exports = defineConfig([
     files: [
       'app/(tabs)/my.tsx',
       'app/categories.tsx',
-      'app/purchase-iapkit.tsx',
       'app/purchase.tsx',
       'src/hooks/useBulbManager.ts',
       'src/hooks/useLocale.ts',

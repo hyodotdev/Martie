@@ -15,6 +15,7 @@ Use `references/workflow.md` as the full source of truth for schema, content qua
 4. Verify thumbnail URLs before using them.
 5. Add temporary seed code only when needed, then remove it after seeding.
 6. Run dev/prod Convex commands only when the user explicitly wants database writes.
+   Production commands also need the maintainer's go-ahead.
 7. Summarize inserted files, commands run, and cleanup status.
 
 ## Reference

@@ -51,12 +51,14 @@ const mode = schedulesArg
     : '즉시 공개';
 console.log(`\n🚀 ${date} 영상 3개 채널 업로드 시작 [${mode}]\n`);
 
+let failed = 0;
 for (const ch of channels) {
   const videoFile = path.join(outDir, `quiz-${ch}-${date}.mp4`);
   const thumbFile = path.join(outDir, `quiz-${ch}-${date}.png`);
 
   if (!fs.existsSync(videoFile)) {
     console.error(`⚠️  [${ch}] 영상 없음: ${videoFile}`);
+    failed += 1;
     continue;
   }
 
@@ -77,7 +79,12 @@ for (const ch of channels) {
     console.log('');
   } catch (err) {
     console.error(`❌ [${ch}] 업로드 실패\n`);
+    failed += 1;
   }
 }
 
+if (failed > 0) {
+  console.error(`❌ ${failed}개 채널이 업로드되지 않았습니다.`);
+  process.exit(1);
+}
 console.log('🎉 완료!');

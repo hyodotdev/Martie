@@ -1,6 +1,6 @@
 ---
 name: e2e-test
-description: Run Martie end-to-end UX regression tests on physical Android devices and iPhones. Use when the user runs `/e2e-test` or `$e2e-test`, asks for E2E testing, on-device or TestFlight validation, sandbox purchase checks, first-time-user daily quiz retention checks, quiz completion/replay blank-screen regressions, or Growtoki event/crash verification before or after EAS updates.
+description: Run Martie end-to-end UX regression tests on physical Android devices and iPhones. Use when the user runs `/e2e-test` or `$e2e-test`, asks for E2E testing, on-device or TestFlight validation, sandbox purchase checks, first-time-user daily quiz retention checks, quiz completion/replay blank-screen regressions, or Growtoki event/crash verification before or after over-the-air updates.
 ---
 
 # E2E Test
@@ -9,7 +9,7 @@ Run the on-device checks that protect Martie's core quiz UX. Use
 `references/workflow.md` for the canonical first-time-user daily quiz
 retention loop, then run the quiz completion regression below whenever the
 work touches quiz routing, replay, result screens, user cursor/level sync,
-Growtoki analytics, crash/error capture, or an EAS production update.
+Growtoki analytics, crash/error capture, or a production over-the-air update.
 
 ## Workflow
 
@@ -75,11 +75,13 @@ list `DEBUGGABLE`. Install one with `adb install -r` on the debug APK, or with
 which wipes the user's app data, so ask first.
 
 ```bash
-curl -sf http://localhost:8081/status >/dev/null || (
-  "$BUN" start > /tmp/martie-metro.log 2>&1 &
-  export MARTIE_E2E_METRO_PID=$!
-  until rg -q "Logs for your project|Metro waiting" /tmp/martie-metro.log 2>/dev/null; do sleep 2; done
-)
+# The pid file exists only when this run started Metro; cleanup reads it.
+rm -f /tmp/martie-e2e-metro.pid
+if ! curl -sf http://localhost:8081/status >/dev/null; then
+  "$BUN" start > /tmp/martie-e2e-metro.log 2>&1 &
+  echo $! > /tmp/martie-e2e-metro.pid
+  until curl -sf http://localhost:8081/status >/dev/null; do sleep 2; done
+fi
 
 $ADB reverse tcp:8081 tcp:8081
 ```
@@ -93,7 +95,10 @@ Leave the device connected after the test and remove the port reverse with
 `$ADB reverse --remove tcp:8081`. Stop Metro only if this workflow started it:
 
 ```bash
-[ -n "$MARTIE_E2E_METRO_PID" ] && kill "$MARTIE_E2E_METRO_PID" 2>/dev/null
+if [ -f /tmp/martie-e2e-metro.pid ]; then
+  kill "$(cat /tmp/martie-e2e-metro.pid)" 2>/dev/null
+  rm -f /tmp/martie-e2e-metro.pid
+fi
 ```
 
 ## Devices
@@ -240,8 +245,10 @@ Expected: no matching fatal/addViewAt/ErrorBoundary crash lines for the run.
 Run the same failure -> `Replay` -> last `Complete` -> `/quiz-final` path while
 logged in, because user cursor and level sync are auth-sensitive. Preserve app
 data if the device is already logged in. If login is needed, use
-`hyo@hyo.dev`; the fake OTP is printed in Metro/console logs, so inspect the
-logs and enter that code.
+`hyo@hyo.dev`. The app emails a sign-in link, but the dev backend sends no
+email. Either tap **Sign in with a code** and enter the dev deployment's fixed
+code (`DEV_FIXED_OTP_CODE`, for accounts in `DEV_FIXED_OTP_EMAILS`), or take the
+link from `npx convex logs` and open it on the same device within 10 minutes.
 
 Pass criteria are identical to the guest path. A logged-in-only loop usually
 means the route transition is racing with user cursor/level sync.

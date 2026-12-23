@@ -1,5 +1,6 @@
-import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import React from 'react';
+import {AppState} from 'react-native';
 import {
   AdsConsentPrivacyOptionsRequirementStatus,
   AdsConsentStatus,
@@ -10,6 +11,7 @@ import My from '../../app/(tabs)/my';
 import {useAdConsentStore} from '../../src/stores/adConsentStore';
 
 const mockShowPrivacyOptionsForm = jest.fn<Promise<AdsConsentInfo>, []>();
+const mockGetPermissions = jest.fn(() => Promise.resolve({status: 'denied'}));
 const mockCheckPremium = jest.fn(() => Promise.resolve());
 const mockTheme = {
   bg: {basic: '#ffffff', paper: '#ffffff'},
@@ -116,7 +118,7 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-linking', () => ({openSettings: jest.fn()}));
 jest.mock('expo-system-ui', () => ({setBackgroundColorAsync: jest.fn()}));
 jest.mock('expo-notifications', () => ({
-  getPermissionsAsync: () => Promise.resolve({status: 'denied'}),
+  getPermissionsAsync: () => mockGetPermissions(),
 }));
 
 jest.mock('react-native-mmkv', () => ({
@@ -226,5 +228,29 @@ describe('My ad privacy choices', () => {
       privacyOptionsRequired: true,
     });
     expect(getByLabelText('Ad privacy choices')).toBeTruthy();
+  });
+});
+
+describe('My notification toggle', () => {
+  it('follows a permission changed in the system settings', async () => {
+    const listeners: ((state: 'active' | 'background') => void)[] = [];
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type, listener) => {
+        listeners.push(listener);
+        return {remove: jest.fn()};
+      });
+    const {getByLabelText} = await render(<My />);
+    expect(getByLabelText('Alert Settings').props.accessibilityState).toEqual({
+      checked: false,
+    });
+
+    mockGetPermissions.mockResolvedValue({status: 'granted'});
+    await act(async () => listeners.forEach((listener) => listener('active')));
+
+    expect(getByLabelText('Alert Settings').props.accessibilityState).toEqual({
+      checked: true,
+    });
+    spy.mockRestore();
   });
 });

@@ -16,7 +16,6 @@ const ANIM_DURATION = 500;
 const ANIM_TRANSLATE_Y = 20;
 
 function QuizView({
-  style,
   quiz,
   onPressAnswer,
   onContinue,

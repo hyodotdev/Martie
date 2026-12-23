@@ -1,16 +1,18 @@
 import React, {useRef, useCallback} from 'react';
-import {View, type ViewInstance} from 'react-native';
+import {Share, View, type ViewInstance} from 'react-native';
 import {Typography, useCPK} from 'cpk-ui';
 import {styled, css} from 'kstyled';
 import {captureRef} from 'react-native-view-shot';
 import {shareAsync} from 'expo-sharing';
-import {Share} from 'react-native';
+import {toast} from '@backpackapp-io/react-native-toast';
 import {t} from '../../STRINGS';
 import ButtonMartie from '../ButtonMartie';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {logEvent, LOG_EVENTS} from '../../utils/analytics';
 import SocialShareRow from './SocialShareRow';
 import {MARTIE_SHARE_URL} from '../../utils/constants';
+import {logError} from '../../utils/error';
+import {useAsync} from '../../hooks/useAsync';
 
 type Props = {
   challengeNumber: number;
@@ -64,7 +66,7 @@ export default function DailyShareCard({
     appUrl,
   ].join('\n');
 
-  const handleCopyText = useCallback(async () => {
+  const shareCardText = useCallback(async () => {
     logEvent(LOG_EVENTS.SHARE_INITIATED, {
       source: 'daily_result',
       variant: 'text',
@@ -72,16 +74,21 @@ export default function DailyShareCard({
       correctCount,
       currentStreak,
     });
-    const result = await Share.share({message: shareText});
-    if (result.action === Share.sharedAction) {
-      logEvent(LOG_EVENTS.SHARE_COMPLETED, {
-        source: 'daily_result',
-        variant: 'text',
-      });
+    try {
+      const result = await Share.share({message: shareText});
+      if (result.action === Share.sharedAction) {
+        logEvent(LOG_EVENTS.SHARE_COMPLETED, {
+          source: 'daily_result',
+          variant: 'text',
+        });
+      }
+    } catch (error) {
+      logError(error, 'share-card-text');
+      toast.error(t('error.tryAgain'));
     }
   }, [shareText, challengeNumber, correctCount, currentStreak]);
 
-  const handleShareImage = useCallback(async () => {
+  const shareCardImage = useCallback(async () => {
     if (!cardRef.current) return;
     logEvent(LOG_EVENTS.SHARE_INITIATED, {
       source: 'daily_result',
@@ -90,19 +97,28 @@ export default function DailyShareCard({
       correctCount,
       currentStreak,
     });
-    const uri = await captureRef(cardRef, {
-      format: 'png',
-      quality: 0.9,
-    });
-    await shareAsync(uri, {
-      mimeType: 'image/png',
-    });
-    // expo-sharing returns no action; this signals sheet closure, not actual share
-    logEvent(LOG_EVENTS.SHARE_SHEET_CLOSED, {
-      source: 'daily_result',
-      variant: 'image',
-    });
+    try {
+      const uri = await captureRef(cardRef, {
+        format: 'png',
+        quality: 0.9,
+      });
+      await shareAsync(uri, {
+        mimeType: 'image/png',
+      });
+      // expo-sharing returns no action; this signals sheet closure, not actual share
+      logEvent(LOG_EVENTS.SHARE_SHEET_CLOSED, {
+        source: 'daily_result',
+        variant: 'image',
+      });
+    } catch (error) {
+      logError(error, 'share-card-image');
+      toast.error(t('error.tryAgain'));
+    }
   }, [challengeNumber, correctCount, currentStreak]);
+
+  // A second sheet cannot open while one is on screen.
+  const {execute: handleCopyText} = useAsync(shareCardText);
+  const {execute: handleShareImage} = useAsync(shareCardImage);
 
   return (
     <View

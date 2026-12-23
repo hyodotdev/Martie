@@ -55,7 +55,6 @@ export function PlayStoreIcon({width}: MarkProps): JSX.Element {
 export function TossWordmark({width}: MarkProps): JSX.Element {
   return (
     <Image
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       source={require('../../../assets/payments/toss-wordmark-blue.png')}
       style={{
         width,

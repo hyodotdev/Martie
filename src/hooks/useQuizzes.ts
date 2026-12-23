@@ -24,9 +24,8 @@ export const useQuizzes = (initialNumItems: number = QUIZ_LIMIT) => {
   const {lastQuizKeyCursor: localStoreCursor} = useQuizStore();
 
   // Get cursor from user if logged in, otherwise from store
-  const cursor = currentUser
-    ? currentUser?.lastQuizCursor
-    : localStoreCursor || undefined;
+  // (a new account has none yet and goes on from where the guest stopped)
+  const cursor = currentUser?.lastQuizCursor ?? (localStoreCursor || undefined);
 
   const {
     results: quizItems,

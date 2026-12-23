@@ -65,10 +65,13 @@ Read these instead of restating or forking them:
    **Aggregate only.** Never print or store a user id, email, display name, or
    review author.
 
-   **⚠️ Guests are invisible here.** `saveQuizResult` and the daily-challenge
-   mutation both bail on `if (!userId) return`, so every Convex figure is
-   logged-in-only and is a floor, not a total. Never present it as whole-app
-   DAU.
+   **⚠️ Guests are invisible in the tables above.** `saveQuizResult` and the
+   daily-challenge mutation both bail on `if (!userId) return`, so every figure
+   above is logged-in-only and is a floor, not a total. Never present it as
+   whole-app DAU. The exception is the first-party visitor funnel, which includes guests
+   since 2026-10-13: run `analytics/actions:reportFunnel` with `--prod` as
+   `docs/ANALYTICS_EVENT_SCHEMA.md` shows for visits, first quiz completion and
+   D1 return.
 
    **b. App Store, public, no auth.**
 
@@ -81,7 +84,7 @@ Read these instead of restating or forking them:
    Check the `kr`, `us`, and `jp` storefronts — ratings do not aggregate across
    them.
 
-   **c. Growtoki — the only guest-inclusive source.** From
+   **c. Growtoki — guest-inclusive event detail.** From
    `$GROWTOKI_REPO` (private, maintainers only), run
    `./node_modules/.bin/convex run --prod --inline-query` against the `martie`
    project's `events`. It needs a Convex login with access to that project; if
@@ -111,8 +114,8 @@ Read these instead of restating or forking them:
    | Risk | Does it touch purchases, ads, league standings, or stored user data? |
 
    On a tie, prefer the lever that does not invalidate screenshots, does not
-   need a new binary, and does not need a store review cycle. An Expo update
-   beats a native release when both would work.
+   need a new binary, and does not need a store review cycle. An over-the-air
+   update beats a native release when both would work.
 5. **Ship exactly one.** Take the repository's normal path — `$loop-review` owns
    branch, verification, review, and merge; `$e2e-test` gates user-facing and
    native changes; `$release-update` ships only when the user asks for a

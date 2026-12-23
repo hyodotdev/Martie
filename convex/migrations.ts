@@ -46,6 +46,13 @@ export const deleteQuizzesByCategory = internalMutation({
         deletedLanguages++;
       }
 
+      // Players may have it waiting for review.
+      const reviews = await ctx.db
+        .query('reviewQueue')
+        .withIndex('by_quizId', (q) => q.eq('quizId', quiz._id))
+        .collect();
+      for (const review of reviews) await ctx.db.delete(review._id);
+
       // quiz 삭제
       await ctx.db.delete(quiz._id);
       deletedQuizzes++;

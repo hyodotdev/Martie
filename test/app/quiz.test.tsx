@@ -5,6 +5,7 @@ import type {ReactNode} from 'react';
 import QuizPage from '../../app/quiz';
 
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockClearAnswers = jest.fn();
 const mockLogError = jest.fn();
 let mockQuizzesState: {
@@ -79,6 +80,7 @@ jest.mock('expo-router', () => ({
     addListener: jest.fn(() => jest.fn()),
   }),
   useRouter: () => ({
+    dismissTo: mockDismissTo,
     replace: mockReplace,
   }),
 }));
@@ -213,7 +215,7 @@ describe('QuizPage fallback routing', () => {
     });
 
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
     expect(mockLogError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -245,7 +247,7 @@ describe('QuizPage fallback routing', () => {
     });
 
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
     expect(mockLogError).toHaveBeenCalledWith(
       expect.any(Error),

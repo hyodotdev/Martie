@@ -37,7 +37,7 @@ export const bannerMethods = {
 export const LevelPlayBannerAdView = forwardRef<
   LevelPlayBannerAdViewMethods,
   LevelPlayBannerAdViewProps
->((props, ref) => {
+>(function LevelPlayBannerAdView(props, ref) {
   useImperativeHandle(ref, () => bannerMethods);
   return <View {...props} testID="banner-ad" />;
 });

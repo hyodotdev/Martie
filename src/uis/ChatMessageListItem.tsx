@@ -7,8 +7,18 @@ import {IC_MARTIE} from '../icons';
 import {openURL} from 'expo-linking';
 import {ChatMessage} from '../types';
 import {t} from '../STRINGS';
+import {logError} from '../utils/error';
 
 const URL_PATTERN = /https?:\/\/|www\./i;
+
+// Links may be written as `www.example.com`, which no app can open.
+async function openMessageLink(url: string): Promise<void> {
+  try {
+    await openURL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+  } catch (error) {
+    logError(error, 'open-chat-link');
+  }
+}
 
 function AIChatMessageListItem({reply}: {reply: string}): JSX.Element {
   const {theme} = useCPK();
@@ -58,7 +68,7 @@ function AIChatMessageListItem({reply}: {reply: string}): JSX.Element {
             parse={[
               {
                 type: 'url',
-                onPress: (url) => openURL(url),
+                onPress: openMessageLink,
                 style: css`
                   color: ${theme.role.primary};
                   text-decoration: underline;
@@ -137,7 +147,7 @@ function HumanChatMessageListItem({message}: {message: string}): JSX.Element {
           parse={[
             {
               type: 'url',
-              onPress: (url) => openURL(url),
+              onPress: openMessageLink,
               style: css`
                 color: ${theme.role.primary};
                 text-decoration: underline;

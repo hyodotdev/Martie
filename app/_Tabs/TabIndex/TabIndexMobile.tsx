@@ -19,10 +19,12 @@ import {IC_MARTIE_BASIC, IC_MARTIE_SLEEP} from '../../../src/icons';
 import {Pressable, ScrollView, View} from 'react-native';
 import BubbleWithTypeWriter from '../../../src/uis/Bubble/BubbleWithTypeWriter';
 import Bubble from '../../../src/uis/Bubble/Bubble';
-import {BUBBLE_MESSAGE_CYCLE_INTERVAL} from '../../../src/utils/constants';
+import {
+  BUBBLE_MESSAGE_CYCLE_INTERVAL,
+  QUIZ_LIMIT,
+} from '../../../src/utils/constants';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {toast} from '@backpackapp-io/react-native-toast';
-import {QUIZ_LIMIT} from '../../../src/utils/constants';
 
 import {useConvexAuth, useQuery, useMutation} from 'convex/react';
 import {api} from '../../../convex/_generated/api';
@@ -82,6 +84,7 @@ export default function TabIndexMobile(): JSX.Element {
   const quizLanguage = QUIZ_LANGUAGE_MAP[locale] || 'en';
   const dailyChallenge = useQuery(api.dailyChallenge.queries.getToday, {
     language: quizLanguage,
+    followDay: true,
   });
   const isOpeningDailyQuizRef = useRef(false);
   const didLogReturnPromptRef = useRef<string | null>(null);
@@ -140,17 +143,21 @@ export default function TabIndexMobile(): JSX.Element {
     });
   }, [dailyReturnPrompt]);
 
-  const handleDailyQuiz = useCallback(() => {
-    if (!dailyChallenge || isDailyCompleted) return;
-    if (isOpeningDailyQuizRef.current) return;
+  const openDailyQuiz = useCallback(() => {
     isOpeningDailyQuizRef.current = true;
     push('/daily-quiz');
     setTimeout(() => {
       isOpeningDailyQuizRef.current = false;
     }, 500);
-  }, [dailyChallenge, isDailyCompleted, push]);
+  }, [push]);
 
-  const handleShareDaily = useCallback(() => {
+  const handleDailyQuiz = useCallback(() => {
+    if (!dailyChallenge || isDailyCompleted) return;
+    if (isOpeningDailyQuizRef.current) return;
+    openDailyQuiz();
+  }, [dailyChallenge, isDailyCompleted, openDailyQuiz]);
+
+  const handleShareDaily = () => {
     navigate({
       pathname: '/daily-result',
       params: {
@@ -158,6 +165,9 @@ export default function TabIndexMobile(): JSX.Element {
           dailyUserResults.filter((result) => result.isCorrect).length,
         ),
         totalQuestions: String(dailyUserResults.length),
+        answers: dailyUserResults
+          .map((result) => (result.isCorrect ? '1' : '0'))
+          .join(''),
         totalTimeMs: String(
           dailyUserResults.reduce(
             (total, result) => total + (result.timeSpentMs ?? 0),
@@ -166,18 +176,19 @@ export default function TabIndexMobile(): JSX.Element {
         ),
       },
     });
-  }, [dailyUserResults, navigate]);
+  };
 
   const handleDailyReturnPress = useCallback(() => {
     if (!dailyReturnPrompt || !dailyChallenge || isDailyCompleted) return;
+    if (isOpeningDailyQuizRef.current) return;
     logEvent(LOG_EVENTS.DAILY_RETURN_CTA_PRESSED, {
       completedDate: dailyReturnPrompt.date,
       daysSinceCompleted: dailyReturnPrompt.daysSinceCompleted,
       wrongCount: dailyReturnPrompt.wrongCount,
       surface: 'home',
     });
-    push('/daily-quiz');
-  }, [dailyChallenge, dailyReturnPrompt, isDailyCompleted, push]);
+    openDailyQuiz();
+  }, [dailyChallenge, dailyReturnPrompt, isDailyCompleted, openDailyQuiz]);
 
   const handleBattlePress = useCallback(() => {
     push('/battles');
@@ -322,16 +333,18 @@ export default function TabIndexMobile(): JSX.Element {
                 total: dailyReturnPrompt.totalQuestions,
               })}
             </Typography.Body2>
-            <Typography.Body3
-              style={css`
-                opacity: 0.62;
-                line-height: 20px;
-              `}
-            >
-              {t('home.returnLoopBody', {
-                count: dailyReturnPrompt.wrongCount,
-              })}
-            </Typography.Body3>
+            {dailyReturnPrompt.wrongCount > 0 && (
+              <Typography.Body3
+                style={css`
+                  opacity: 0.62;
+                  line-height: 20px;
+                `}
+              >
+                {t('home.returnLoopBody', {
+                  count: dailyReturnPrompt.wrongCount,
+                })}
+              </Typography.Body3>
+            )}
           </View>
           <ButtonMartie
             hapticFeedback={ImpactFeedbackStyle.Light}
@@ -396,59 +409,55 @@ export default function TabIndexMobile(): JSX.Element {
       <BattleEntryCard onPress={handleBattlePress} />
 
       {/* 퀴즈 시작 */}
-      <Pressable
-        accessibilityLabel={cleverIndexAccessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={{disabled: !currentUser}}
-        disabled={!currentUser}
-        onPress={handlePressLevel}
-      >
-        <CleverIndexCard>
-          <View
+      <CleverIndexCard>
+        <Pressable
+          accessibilityLabel={cleverIndexAccessibilityLabel}
+          accessibilityRole="button"
+          accessibilityState={{disabled: !currentUser}}
+          disabled={!currentUser}
+          onPress={handlePressLevel}
+          style={css`
+            flex: 1;
+            gap: 2px;
+          `}
+        >
+          <Typography.Body3
             style={css`
-              gap: 2px;
+              opacity: 0.6;
             `}
           >
-            <Typography.Body3
-              style={css`
-                opacity: 0.6;
-              `}
-            >
-              {t('common.cleverIndex')}
-            </Typography.Body3>
-            <Typography.Heading4
-              style={css`
-                font-weight: 800;
-              `}
-            >
-              Lv.{currentUser?.level || '?'}
-            </Typography.Heading4>
-          </View>
-          <ButtonMartie
-            hapticFeedback={ImpactFeedbackStyle.Soft}
-            onPress={startStandardQuiz}
-            text={
-              hasBulbForDisplay
-                ? t('home.takeAQuiz')
-                : t('common.notEnoughBulb')
-            }
-            borderRadius={14}
-            loading={isStartingStandardQuiz}
-            disabled={!canStartQuiz}
-            styles={{
-              container: css`
-                height: 48px;
-                border-width: 0;
-                padding: 0 28px;
-              `,
-              text: css`
-                font-size: 15px;
-                font-weight: 800;
-              `,
-            }}
-          />
-        </CleverIndexCard>
-      </Pressable>
+            {t('common.cleverIndex')}
+          </Typography.Body3>
+          <Typography.Heading4
+            style={css`
+              font-weight: 800;
+            `}
+          >
+            Lv.{currentUser?.level || '?'}
+          </Typography.Heading4>
+        </Pressable>
+        <ButtonMartie
+          hapticFeedback={ImpactFeedbackStyle.Soft}
+          onPress={startStandardQuiz}
+          text={
+            hasBulbForDisplay ? t('home.takeAQuiz') : t('common.notEnoughBulb')
+          }
+          borderRadius={14}
+          loading={isStartingStandardQuiz}
+          disabled={!canStartQuiz}
+          styles={{
+            container: css`
+              height: 48px;
+              border-width: 0;
+              padding: 0 28px;
+            `,
+            text: css`
+              font-size: 15px;
+              font-weight: 800;
+            `,
+          }}
+        />
+      </CleverIndexCard>
 
       <CreatorCard>
         <View

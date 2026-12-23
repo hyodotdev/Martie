@@ -1,4 +1,9 @@
-import {getDailyReturnPrompt} from '../../../src/utils/dailyReturn';
+import {
+  clearDailyCompletionSummary,
+  getDailyReturnPrompt,
+  getTodayDailyWrongCount,
+  saveDailyCompletionSummary,
+} from '../../../src/utils/dailyReturn';
 
 const now = new Date('2026-05-10T12:00:00.000Z');
 
@@ -39,5 +44,22 @@ describe('getDailyReturnPrompt', () => {
     expect(getDailyReturnPrompt('{not-json', now)).toBeNull();
     expect(getDailyReturnPrompt(JSON.stringify({date: '2026-05-09'}), now))
       .toBeNull();
+  });
+});
+
+describe('clearDailyCompletionSummary', () => {
+  it('leaves nothing of the last account for the next one', () => {
+    saveDailyCompletionSummary({
+      date: '2026-05-09',
+      correctCount: 3,
+      totalQuestions: 5,
+      wrongCount: 2,
+    });
+    expect(getDailyReturnPrompt(undefined, now)?.correctCount).toBe(3);
+
+    clearDailyCompletionSummary();
+
+    expect(getDailyReturnPrompt(undefined, now)).toBeNull();
+    expect(getTodayDailyWrongCount()).toBeNull();
   });
 });

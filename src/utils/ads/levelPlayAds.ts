@@ -54,8 +54,9 @@ async function initialize(): Promise<void> {
 }
 
 // Server-to-server rewards are keyed to the signed-in account: the user id
-// travels as the `custom_userId` callback param. Guests clear it so a
-// previous account is never credited.
+// travels as the `custom_userId` callback param. The SDK keeps the last dynamic
+// user id, which the server reads when that param is missing, so guests name
+// themselves: a previous account is never credited.
 async function attachRequest({
   userId,
   purpose,
@@ -67,10 +68,9 @@ async function attachRequest({
     return false;
   }
   try {
-    await LevelPlay.setMetaData(
-      REWARDED_SERVER_PARAMS,
-      userId ? [`${REWARD_USER_PARAM}=${userId}`] : [],
-    );
+    await LevelPlay.setMetaData(REWARDED_SERVER_PARAMS, [
+      `${REWARD_USER_PARAM}=${userId ?? 'guest'}`,
+    ]);
     if (!userId) return false;
     await LevelPlay.setDynamicUserId(userId);
     return true;

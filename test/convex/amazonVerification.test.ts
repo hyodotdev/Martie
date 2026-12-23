@@ -12,6 +12,7 @@ type Args = {
   amazonUserId: string;
   amount?: number;
   currency?: string;
+  renewalOnly?: boolean;
 };
 type Context = {runMutation: jest.Mock};
 
@@ -77,6 +78,29 @@ it('grants a matching receipt through the internal finalizer', async () => {
       userId: 'user-a',
       transactionId: 'amazon:receipt-1',
       sandbox: false,
+    }),
+  );
+});
+
+it('passes on the renewal date of a subscription', async () => {
+  respond({
+    receiptId: 'receipt-1',
+    productId: 'dev.hyo.martie.premium_parent',
+    termSku: 'dev.hyo.martie.premium',
+    productType: 'SUBSCRIPTION',
+    cancelDate: null,
+    renewalDate: 1800000000000,
+  });
+  await verify(ctx, {
+    ...args,
+    productId: 'dev.hyo.martie.premium',
+    renewalOnly: true,
+  });
+  expect(ctx.runMutation).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      renewalTimeMillis: 1800000000000,
+      renewalOnly: true,
     }),
   );
 });

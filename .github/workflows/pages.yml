@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22.14.0
@@ -29,7 +31,7 @@ jobs:
           bun-version: 1.3.13
 
       - name: Install modules
-        run: bun install --immutable
+        run: bun install --frozen-lockfile
 
       # Public values: they ship in every app binary as well.
       - name: Build web app

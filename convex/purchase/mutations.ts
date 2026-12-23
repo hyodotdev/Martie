@@ -34,6 +34,10 @@ export const finalizeAmazonPurchase = internalMutation({
     amount: v.number(),
     currency: v.string(),
     sandbox: v.boolean(),
+    // When Amazon renews the subscription next, from the verified receipt.
+    renewalTimeMillis: v.optional(v.number()),
+    // Only extends a subscription this account already owns.
+    renewalOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const profile = await ctx.db
@@ -59,6 +63,9 @@ export const finalizeAmazonPurchase = internalMutation({
     if (!subscription && !bulbs && args.productId !== CERTIFIED_BADGE_SKU) {
       throw new Error('Unsupported Amazon product');
     }
+    if (args.renewalOnly && !existing) {
+      throw new Error('Amazon subscription is not recorded for this account');
+    }
     const purchaseId =
       existing?._id ??
       (await ctx.db.insert('purchases', {
@@ -71,15 +78,29 @@ export const finalizeAmazonPurchase = internalMutation({
         metadata: {amazonVerified: true, sandbox: args.sandbox},
         createdAt: Date.now(),
       }));
+    const renewsAt = args.renewalTimeMillis ?? 0;
     if (existing) {
+      // Amazon keeps one receipt for every renewal of a subscription.
+      if (
+        subscription &&
+        renewsAt > Math.max(profile.premiumExpiration ?? 0, Date.now())
+      ) {
+        await ctx.db.patch(profile._id, {
+          isPremium: true,
+          premiumExpiration: renewsAt,
+          updatedAt: new Date().toISOString(),
+        });
+      }
       return {purchaseId, alreadyRecorded: true, bulbsGranted: 0};
     }
     if (subscription) {
       await ctx.db.patch(profile._id, {
         isPremium: true,
         premiumExpiration:
-          Math.max(profile.premiumExpiration ?? 0, Date.now()) +
-          getPremiumDurationMs(args.productId),
+          renewsAt > Date.now()
+            ? Math.max(profile.premiumExpiration ?? 0, renewsAt)
+            : Math.max(profile.premiumExpiration ?? 0, Date.now()) +
+              getPremiumDurationMs(args.productId),
         updatedAt: new Date().toISOString(),
       });
     } else if (args.productId === CERTIFIED_BADGE_SKU) {
@@ -229,6 +250,12 @@ export const finalizeAlternativeBillingPurchase = internalMutation({
 
     if (args.reportRequired && !args.transactionToken.trim()) {
       throw new Error('Missing external transaction token');
+    }
+
+    // Nobody pays for a sandbox order, so only deployments that accept test
+    // grants (never production) turn one into bulbs.
+    if (args.isSandbox && process.env.ALLOW_TEST_BULB_GRANTS !== '1') {
+      throw new Error('Sandbox payments are disabled on this deployment');
     }
 
     const userProfile = await ctx.db

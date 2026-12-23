@@ -11,7 +11,7 @@ import {Typography} from 'cpk-ui';
 import {Image} from 'expo-image';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {useMutation, useQuery} from 'convex/react';
-import {useRouter} from 'expo-router';
+import {usePathname, useRouter} from 'expo-router';
 import {toast} from '@backpackapp-io/react-native-toast';
 import {api} from '../../convex/_generated/api';
 import {t} from '../STRINGS';
@@ -19,6 +19,7 @@ import {IC_MARTIE_SMILE} from '../icons';
 import {logEvent, LOG_EVENTS} from '../utils/analytics';
 import {logError} from '../utils/error';
 import {storage, Storage} from '../utils/storage';
+import {isHomePath} from '../utils/homePath';
 import {streakToday} from '../utils/streakDate';
 import {GestureHandlerButton} from '../uis/GestureHandlerButton';
 
@@ -45,6 +46,7 @@ function StreakRecoveryModal({
   const recovery = useQuery(api.dailyChallenge.queries.getStreakRecoveryState);
   const grant = useMutation(api.dailyChallenge.mutations.grantRecoveryFreeze);
   const {navigate} = useRouter();
+  const isHome = isHomePath(usePathname());
 
   const [visible, setVisible] = useState(false);
   const [isAcceptingRecovery, setIsAcceptingRecovery] = useState(false);
@@ -85,14 +87,15 @@ function StreakRecoveryModal({
   // the 30-day cooldown; this just prevents the modal from re-popping every
   // app foreground after a dismissal.
   useEffect(() => {
-    if (!recovery?.eligible) return;
+    // Never over a battle, an invite or a running quiz.
+    if (!recovery?.eligible || !isHome) return;
 
     const today = streakToday();
     const lastSeen = storage.getString(Storage.StreakRecoveryLastSeenAt);
     if (lastSeen === today) return;
 
     setVisible(true);
-  }, [recovery]);
+  }, [isHome, recovery]);
 
   useEffect(() => {
     if (!visible) {

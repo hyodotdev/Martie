@@ -18,6 +18,7 @@ import {toast} from '@backpackapp-io/react-native-toast';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {useCallback, useEffect} from 'react';
 import {flushAnalytics, logScreenView, resetAnalyticsUser} from '../src/utils/analytics';
+import {clearDailyCompletionSummary} from '../src/utils/dailyReturn';
 import {logError} from '../src/utils/error';
 
 const HOME_ROUTE = '/(tabs)' as const;
@@ -76,6 +77,7 @@ export default function LoginInfo(): JSX.Element {
     } catch (error) {
       logError(error, 'login-info-signout');
     }
+    clearDailyCompletionSummary();
 
     dismissAll();
     replace(HOME_ROUTE);

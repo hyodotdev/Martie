@@ -61,22 +61,26 @@ export default function TabDiscoverMobile(): JSX.Element {
   // 레이더 차트 데이터
   const radarData = useMemo(() => {
     if (!categoryStats || categoryStats.length === 0) return [];
-    return categoryStats.map((stat: any) => ({
+    return categoryStats.map((stat) => ({
       categoryName: stat.categoryName,
       localizedName:
         categoriesMap.find((c) => c.name === stat.categoryName)
           ?.localizedString || stat.categoryName,
       winRate: stat.winRate,
     }));
-  }, [categoryStats]);
+    // localizedString follows the locale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryStats, locale]);
 
   // 강점/약점 (상위 3개/하위 3개)
   const {strengths, weaknesses} = useMemo(() => {
     if (radarData.length === 0) return {strengths: [], weaknesses: []};
     const sorted = [...radarData].sort((a, b) => b.winRate - a.winRate);
+    // With fewer than six categories, split them so none is in both lists.
+    const strengthCount = Math.min(3, Math.ceil(sorted.length / 2));
     return {
-      strengths: sorted.slice(0, 3),
-      weaknesses: sorted.slice(-3).reverse(),
+      strengths: sorted.slice(0, strengthCount),
+      weaknesses: sorted.slice(strengthCount).slice(-3).reverse(),
     };
   }, [radarData]);
 
@@ -94,11 +98,11 @@ export default function TabDiscoverMobile(): JSX.Element {
   }, [articles, weaknesses]);
 
   const handleReviewPress = () => {
-    navigate('/review-quiz' as any);
+    navigate('/review-quiz');
   };
 
   const handleArticlePress = (key: string) => {
-    navigate({pathname: '/article-detail', params: {key}} as any);
+    navigate({pathname: '/article-detail', params: {key}});
   };
 
   const hasStats = radarData.length > 0;
@@ -227,7 +231,7 @@ export default function TabDiscoverMobile(): JSX.Element {
             <Pressable
               accessibilityLabel={t('discover.recommendedReadsSeeMore')}
               accessibilityRole="button"
-              onPress={() => navigate('/article-list' as any)}
+              onPress={() => navigate('/article-list')}
             >
               <Typography.Body3
                 style={css`
@@ -245,7 +249,7 @@ export default function TabDiscoverMobile(): JSX.Element {
             const title = localizedTitle || article.key;
             const summary = langMap.get(`${article.key}_summary`) || '';
             const thumbnailUrl =
-              (article as any).storageThumbnailUrl || article.thumbnailUrl;
+              article.storageThumbnailUrl || article.thumbnailUrl;
             const categoryLabel =
               categoriesMap.find((c) => c.name === article.categoryName)
                 ?.localizedString || article.categoryName;

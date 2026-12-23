@@ -2,6 +2,7 @@ import {styled, css} from 'kstyled';
 import {Stack} from 'expo-router';
 import {Typography, useCPK} from 'cpk-ui';
 import {useRef} from 'react';
+import {toast} from '@backpackapp-io/react-native-toast';
 import {View, type ViewInstance} from 'react-native';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {captureRef} from 'react-native-view-shot';
@@ -30,11 +31,13 @@ function QuizLevel(): JSX.Element {
 
   // Interstitial ad removed for this screen
 
+  const isCapturingRef = useRef(false);
   const capture = async (): Promise<void> => {
-    if (!contentRef.current) {
+    if (!contentRef.current || isCapturingRef.current) {
       return;
     }
 
+    isCapturingRef.current = true;
     try {
       const uri = await captureRef(contentRef, {
         format: 'png',
@@ -53,6 +56,9 @@ function QuizLevel(): JSX.Element {
       }
     } catch (error) {
       logError(error);
+      toast.error(t('error.tryAgain'));
+    } finally {
+      isCapturingRef.current = false;
     }
   };
 
@@ -94,7 +100,9 @@ function QuizLevel(): JSX.Element {
       >
         <>
           <Typography.Heading2>
-            {t('quizLevel.userCleverLevel', {userName})}
+            {userName
+              ? t('quizLevel.userCleverLevel', {userName})
+              : t('common.cleverIndex')}
           </Typography.Heading2>
           <Image
             source={IC_MARTIE_SMILE}

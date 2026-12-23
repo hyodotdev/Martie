@@ -9,6 +9,7 @@ import {
 import type {FunctionReference} from 'convex/server';
 import {
   listUnfinishedPurchases,
+  useServerPremium,
   useStorePurchaseRecovery,
 } from '../../../src/hooks/useStorePurchaseRecovery';
 
@@ -20,6 +21,8 @@ const mockVerify: Record<string, jest.Mock> = {
   'apple:verifyApplePurchase': jest.fn(),
   'amazon:verifyAmazonPurchase': jest.fn(),
 };
+let mockProfile: {isPremium?: boolean; premiumExpiration?: number} = {};
+const mockSetServerPremium = jest.fn();
 let mockUserId: string | undefined = 'user-a';
 const mockStore: Record<string, string> = {};
 
@@ -46,7 +49,7 @@ jest.mock('convex/react', () => ({
         .requireActual<typeof import('convex/server')>('convex/server')
         .getFunctionName(reference)
     ],
-  useQuery: () => (mockUserId ? {_id: mockUserId} : undefined),
+  useQuery: () => (mockUserId ? {_id: mockUserId, ...mockProfile} : undefined),
   useConvexAuth: () => ({isAuthenticated: !!mockUserId}),
 }));
 jest.mock('@backpackapp-io/react-native-toast', () => ({
@@ -55,7 +58,11 @@ jest.mock('@backpackapp-io/react-native-toast', () => ({
 jest.mock('../../../src/utils/analytics', () => ({logEvent: jest.fn()}));
 jest.mock('../../../src/stores/userStore', () => ({
   useUserStore: {
-    getState: () => ({setCertifiedBadge: jest.fn(), checkPremium: jest.fn()}),
+    getState: () => ({
+      setCertifiedBadge: jest.fn(),
+      checkPremium: jest.fn(),
+      setServerPremium: mockSetServerPremium,
+    }),
   },
 }));
 
@@ -79,6 +86,7 @@ const paid = (fields: object) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockUserId = 'user-a';
+  mockProfile = {};
   delete mockStore.AmazonBuyers;
   mockFinish.mockResolvedValue(undefined);
 });
@@ -179,6 +187,15 @@ describe('useStorePurchaseRecovery', () => {
     expect(await listUnfinishedPurchases()).toHaveLength(1);
   });
 
+  it('recovers an Amazon plan its buyer never got', async () => {
+    setOS('android');
+    const plan = 'dev.hyo.martie.premium_year';
+    mockAvailable.mockResolvedValue([paid({store: 'amazon', productId: plan})]);
+    expect(await listUnfinishedPurchases()).toEqual([]);
+    addAmazonBuyer(plan, 'user-a');
+    expect(await listUnfinishedPurchases()).toHaveLength(1);
+  });
+
   it('looks again when the app returns to the foreground', async () => {
     setOS('ios');
     const listen = jest.spyOn(AppState, 'addEventListener');
@@ -242,5 +259,83 @@ describe('useStorePurchaseRecovery', () => {
       'bulbs',
       'unacknowledged',
     ]);
+  });
+});
+
+describe('useServerPremium', () => {
+  const PREMIUM = 'dev.hyo.martie.premium_year';
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const open = async () => {
+    await renderHook(() => useServerPremium(true));
+    await act(async () => {});
+  };
+
+  it('applies the premium the server verified', async () => {
+    mockProfile = {isPremium: true, premiumExpiration: Date.now() + 9 * DAY_MS};
+    await open();
+    expect(mockSetServerPremium).toHaveBeenLastCalledWith(true);
+    expect(mockAvailable).not.toHaveBeenCalled();
+    mockUserId = undefined;
+    await open();
+    expect(mockSetServerPremium).toHaveBeenLastCalledWith(false);
+  });
+
+  it.each([
+    ['google', 'iap:verifyPurchase', {completePurchase: true}],
+    ['amazon', 'amazon:verifyAmazonPurchase', {renewalOnly: true}],
+  ])(
+    'has the server look at a renewed %s plan',
+    async (store, action, args) => {
+      setOS('android');
+      mockProfile = {isPremium: false, premiumExpiration: Date.now() - DAY_MS};
+      mockAvailable.mockResolvedValue([
+        paid({store, productId: PREMIUM, userIdAmazon: 'amazon-user'}),
+        paid({store}),
+      ]);
+      await open();
+      expect(mockVerify[action]).toHaveBeenCalledTimes(1);
+      expect(mockVerify[action]).toHaveBeenCalledWith(
+        expect.objectContaining({productId: PREMIUM, ...args}),
+      );
+    },
+  );
+
+  it('ends premium on its date while the app stays open', async () => {
+    jest.useFakeTimers();
+    try {
+      const expiration = Date.now() + 60 * DAY_MS;
+      mockProfile = {isPremium: true, premiumExpiration: expiration};
+      const listen = jest.spyOn(AppState, 'addEventListener');
+      await renderHook(() => useServerPremium(true));
+      await act(async () => jest.advanceTimersByTime(40 * DAY_MS));
+      expect(mockSetServerPremium).toHaveBeenLastCalledWith(true);
+
+      jest.setSystemTime(expiration + 1);
+      await act(async () =>
+        listen.mock.calls.forEach(([, onChange]) => onChange('active')),
+      );
+      expect(mockSetServerPremium).toHaveBeenLastCalledWith(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('checks the next plan and the next return after a failed check', async () => {
+    setOS('android');
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    listen.mockClear();
+    mockProfile = {isPremium: false, premiumExpiration: Date.now() - DAY_MS};
+    mockAvailable.mockResolvedValue([
+      paid({store: 'google', productId: PREMIUM}),
+      paid({store: 'google', productId: PREMIUM}),
+    ]);
+    const verify = mockVerify['iap:verifyPurchase'];
+    verify.mockRejectedValue(new Error('offline'));
+    await open();
+    expect(verify).toHaveBeenCalledTimes(2);
+    await act(async () =>
+      listen.mock.calls.forEach(([, onChange]) => onChange('active')),
+    );
+    expect(verify).toHaveBeenCalledTimes(4);
   });
 });

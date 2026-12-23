@@ -14,6 +14,7 @@ import {useQuery} from 'convex/react';
 import {api} from '../convex/_generated/api';
 import {useLocale} from '../src/hooks/useLocale';
 import CustomLoadingIndicator from '../src/uis/CustomLoadingIndicator';
+import {t} from '../src/STRINGS';
 import {categoriesMap} from '../src/utils/categoriesMap';
 import {logEvent, LOG_EVENTS} from '../src/utils/analytics';
 
@@ -139,6 +140,15 @@ export default function ArticleDetail(): JSX.Element {
     return map;
   }, [langData]);
 
+  if (!key || article === null) {
+    return (
+      <NotFound>
+        <Stack.Screen options={{title: ''}} />
+        <Typography.Body2>{t('error.title')}</Typography.Body2>
+      </NotFound>
+    );
+  }
+
   if (!article || !langData) {
     return (
       <>
@@ -236,6 +246,14 @@ export default function ArticleDetail(): JSX.Element {
     </Container>
   );
 }
+
+const NotFound = styled.View`
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: ${({theme}) => theme.bg.basic};
+`;
 
 const Container = styled.View`
   flex: 1;

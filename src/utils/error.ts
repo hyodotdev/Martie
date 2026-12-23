@@ -30,7 +30,6 @@ export const handleErrorConsole = (
   const errorMessage = toErrorWithMessage(error).message;
 
   if (process.env.NODE_ENV !== 'production') {
-    // eslint-disable-next-line no-console
     console.error(error, componentStack);
   }
 
@@ -39,7 +38,6 @@ export const handleErrorConsole = (
 
 export const logError = (error: unknown, jsErrorName?: string) => {
   if (__DEV__) {
-    // eslint-disable-next-line no-console
     console.error(jsErrorName, error);
   }
 };

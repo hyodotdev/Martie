@@ -17,6 +17,7 @@ import {
 } from '../../src/utils/analytics';
 import {useUserStore} from '../../src/stores/userStore';
 import {useLocale} from '../../src/hooks/useLocale';
+import {t} from '../../src/STRINGS';
 
 /**
  *
@@ -35,18 +36,14 @@ export default function TabLayout(): JSX.Element {
   const {isPremium} = useUserStore();
   const {locale} = useLocale();
 
-  // Identify the user (cheap; re-run when identity fields change)
+  // Identify the user by id only: no personal data goes to analytics.
   useEffect(() => {
     if (!user?._id) return;
-    setUser({
-      displayName: user.displayName || '',
-      email: user.email || '',
-      id: user._id,
-    });
-  }, [user?._id, user?.email, user?.displayName]);
+    setUser(user._id);
+  }, [user?._id]);
 
-  // Update analytics user properties separately so display-name changes
-  // don't trigger this effect and language updates reactively.
+  // Update analytics user properties separately so language updates
+  // reactively.
   useEffect(() => {
     if (!user?._id) return;
     updateUserAnalyticsProperties({
@@ -80,6 +77,9 @@ export default function TabLayout(): JSX.Element {
           tabBarActiveTintColor: theme.role.primary,
           headerStyle: {backgroundColor: theme.bg.basic},
           headerTitleStyle: {color: theme.text.basic},
+          // Until a tab has set its own header, the route name would show.
+          headerTitle: '',
+          sceneStyle: {backgroundColor: theme.bg.basic},
           tabBarStyle: [
             css`
               background-color: ${theme.bg.basic};
@@ -92,6 +92,7 @@ export default function TabLayout(): JSX.Element {
         <Tabs.Screen
           name="index"
           options={{
+            tabBarAccessibilityLabel: t('home.title'),
             tabBarShowLabel: false,
             tabBarLabelPosition: 'beside-icon',
             tabBarIcon: ({focused}) => (
@@ -99,9 +100,6 @@ export default function TabLayout(): JSX.Element {
                 width={32}
                 height={32}
                 strokeColor={
-                  focused ? theme.role.primary : theme.text.placeholder
-                }
-                fillColor={
                   focused ? theme.role.primary : theme.text.placeholder
                 }
               />
@@ -114,6 +112,7 @@ export default function TabLayout(): JSX.Element {
         <Tabs.Screen
           name="articles"
           options={{
+            tabBarAccessibilityLabel: t('discover.title'),
             tabBarShowLabel: false,
             tabBarLabelPosition: 'beside-icon',
             tabBarIcon: ({focused}) => (
@@ -133,6 +132,7 @@ export default function TabLayout(): JSX.Element {
         <Tabs.Screen
           name="my"
           options={{
+            tabBarAccessibilityLabel: t('battle.me'),
             tabBarShowLabel: false,
             tabBarLabelPosition: 'beside-icon',
             tabBarIcon: ({focused}) => (

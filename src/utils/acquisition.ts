@@ -80,7 +80,3 @@ export function ensureFirstLaunchTimestamp(): number {
   storage.set(Storage.FirstLaunchAt, now);
   return now;
 }
-
-export function getFirstLaunchTimestamp(): number | undefined {
-  return storage.getNumber(Storage.FirstLaunchAt);
-}

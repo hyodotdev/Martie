@@ -1,5 +1,7 @@
 import {fireEvent, render, waitFor} from '@testing-library/react-native';
 import React from 'react';
+import {toast} from '@backpackapp-io/react-native-toast';
+import {captureRef} from 'react-native-view-shot';
 import {ThemeProvider} from 'kstyled';
 
 import {light} from '../../../src/theme';
@@ -13,6 +15,12 @@ jest.mock('react-native-view-shot', () => ({
 jest.mock('expo-sharing', () => ({
   shareAsync: jest.fn(() => Promise.resolve()),
 }));
+
+jest.mock('@backpackapp-io/react-native-toast', () => ({
+  toast: {error: jest.fn()},
+}));
+
+jest.mock('../../../src/utils/error', () => ({logError: jest.fn()}));
 
 jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: {
@@ -164,5 +172,17 @@ describe('DailyShareCard accessibility', () => {
         }),
       );
     });
+  });
+
+  it('tells the user when the share image cannot be made, and allows a retry', async () => {
+    (captureRef as jest.Mock).mockRejectedValueOnce(new Error('no memory'));
+    const {getByLabelText} = await renderCard();
+
+    await fireEvent.press(getByLabelText('Share Image'));
+    expect(toast.error).toHaveBeenCalledWith('error.tryAgain');
+
+    await fireEvent.press(getByLabelText('Share Image'));
+    expect(captureRef).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 });

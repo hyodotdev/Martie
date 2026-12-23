@@ -4,13 +4,12 @@
  * My 탭의 헤더 컴포넌트
  */
 import React from 'react';
-import {useCPK} from 'cpk-ui';
+import {Icon, Typography, useCPK} from 'cpk-ui';
 import {css} from 'kstyled';
 import {Pressable, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useDisplayNameModalStore} from '../../../src/stores/displayNameModalState';
 import {t} from '../../../src/STRINGS';
-import {Typography, Icon} from 'cpk-ui';
 import {useQuery} from 'convex/react';
 import {api} from '../../../convex/_generated/api';
 import {toast} from '@backpackapp-io/react-native-toast';
@@ -21,7 +20,9 @@ export default function CustomHeader(): JSX.Element {
   const {top} = useSafeAreaInsets();
   const {theme} = useCPK();
   const {setVisible} = useDisplayNameModalStore();
-  const hasCertifiedBadge = useUserStore((s) => s.hasCertifiedBadge);
+  // Bought in this store, or on the account with another device.
+  const isBadgeInStore = useUserStore((s) => s.hasCertifiedBadge);
+  const hasCertifiedBadge = isBadgeInStore || user?.hasCertifiedBadge === true;
 
   const handleEditDisplayName = () => {
     setVisible(true);

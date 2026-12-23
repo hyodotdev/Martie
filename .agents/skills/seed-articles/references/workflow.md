@@ -125,13 +125,14 @@ export default articles;
 
 ### 5단계: seeds.ts 수정 + 시딩
 
-`convex/seeds.ts`에 임시 시딩 함수 추가:
+`convex/seeds.ts`에 임시 시딩 함수 추가 (공개 `action`이 아니라 이미 import된
+`internalAction`을 사용합니다):
 
 ```typescript
 import articlesToImport from '../scripts/_seeds/YYYYMMDD_articles';
 
 // 하단에 임시 추가
-export const importArticles = action({
+export const importArticles = internalAction({
   args: {},
   handler: async (ctx) => {
     const rawArticles = articlesToImport;
@@ -189,9 +190,16 @@ npx convex run seeds:importArticles
 
 **prod에도 push + 시딩:**
 
+**prod 명령은 메인테이너의 승인을 받은 뒤에만 실행합니다.** `convex deploy`는
+기본으로 프로젝트의 production에 배포하고, `convex run`은 `--prod`가 없으면
+dev에 씁니다. 둘 다 Convex 로그인이 필요합니다. `.env.prod`를 `source`하거나
+거기서 `CONVEX_DEPLOYMENT`를 꺼내 넘기지 않습니다: 배포 키가 들어 있어 명령이
+실패하거나 조용히 dev에 기록됩니다.
+
 ```bash
-CONVEX_DEPLOYMENT='prod:proficient-vole-163' npx convex deploy --typecheck=disable
-CONVEX_DEPLOYMENT='prod:proficient-vole-163' npx convex run seeds:importArticles
+npx convex deploy --dry-run --typecheck=disable < /dev/null   # 배포 없이 확인
+npx convex deploy --yes --typecheck=disable < /dev/null
+npx convex run --prod seeds:importArticles
 ```
 
 ### 5.5단계: 썸네일 이미지 Convex storage 업로드
@@ -205,17 +213,17 @@ CONVEX_DEPLOYMENT='prod:proficient-vole-163' npx convex run seeds:importArticles
 # dev 썸네일 업로드
 npx convex run article/actions:uploadThumbnails
 
-# prod 썸네일 업로드
-CONVEX_DEPLOYMENT='prod:proficient-vole-163' npx convex run article/actions:uploadThumbnails
+# prod 썸네일 업로드 (승인 후)
+npx convex run --prod article/actions:uploadThumbnails
 ```
 
 ### 6단계: 정리
 
 - seeds.ts에서 임시 함수(importArticles) 제거
 - seeds.ts의 import도 제거
-- dev + prod 모두 최종 push:
+- dev + prod 모두 최종 push (prod는 위와 같이 승인 후):
 
 ```bash
 npx convex dev --once --typecheck=disable
-CONVEX_DEPLOYMENT='prod:proficient-vole-163' npx convex deploy --typecheck=disable
+npx convex deploy --yes --typecheck=disable < /dev/null
 ```

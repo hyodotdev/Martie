@@ -6,6 +6,7 @@ import DailyQuizPage from '../../app/daily-quiz';
 import {storage} from '../../src/utils/storage';
 
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockLogError = jest.fn();
 const mockUseQuery = jest.fn();
 const mockUsePreventRemove = jest.fn();
@@ -79,6 +80,7 @@ jest.mock('expo-router', () => ({
     addListener: jest.fn(() => jest.fn()),
   }),
   useRouter: () => ({
+    dismissTo: mockDismissTo,
     replace: mockReplace,
   }),
 }));
@@ -258,7 +260,7 @@ describe('DailyQuizPage fallback routing', () => {
     });
 
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+      expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
     });
     expect(mockLogError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -313,6 +315,16 @@ describe('DailyQuizPage around the day change', () => {
       'GuestDailyResult',
       expect.stringContaining('"date":"2026-12-21"'),
     );
+  });
+
+  it('blocks leaving only once there is a question', async () => {
+    mockDailyChallenge = undefined;
+    const view = await render(<DailyQuizPage />);
+    expect(isLeavingBlocked()).toBe(false);
+    mockDailyChallenge = challenge('2026-12-21', 'quiz-old');
+    await view.rerender(<DailyQuizPage />);
+    expect(isLeavingBlocked()).toBe(true);
+    expect(quizView().isLastQuestion).toBe(true);
   });
 
   it('tells the player and lets them leave when the save fails', async () => {

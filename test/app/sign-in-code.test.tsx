@@ -14,7 +14,7 @@ const mockSavePendingSignInLink = jest.fn();
 const mockToastSuccess = jest.fn();
 const mockCreateUserProfile = jest.fn();
 const mockLogError = jest.fn();
-let mockEmailParam: string | undefined = 'USER%40Example.COM';
+let mockEmailParam: string | undefined = 'USER+50%@Example.COM';
 let mockIsAuthenticated = false;
 
 jest.mock('kstyled', () => {
@@ -259,7 +259,7 @@ import {getAcquisitionSource} from '../../src/utils/acquisition';
 describe('SignInCode', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockEmailParam = 'USER%40Example.COM';
+    mockEmailParam = 'USER+50%@Example.COM';
     mockIsAuthenticated = false;
   });
 
@@ -296,12 +296,12 @@ describe('SignInCode', () => {
 
     await waitFor(() => {
       expect(mockSavePendingSignInLink).toHaveBeenCalledWith({
-        email: 'user@example.com',
+        email: 'user+50%@example.com',
         browserSecret: 'new-secret',
       });
     });
     expect(mockSendSignInLink).toHaveBeenCalledWith({
-      email: 'user@example.com',
+      email: 'user+50%@example.com',
       locale: 'en',
     });
     expect(mockToastSuccess).toHaveBeenCalledWith('signInLink.resent');
@@ -322,7 +322,7 @@ describe('SignInCode', () => {
     expect(mockSignInWithReviewCode).toHaveBeenCalledTimes(1);
     expect(mockSignInWithReviewCode).toHaveBeenCalledWith({
       code: '12345678',
-      email: 'user@example.com',
+      email: 'user+50%@example.com',
     });
 
     await waitFor(() => {

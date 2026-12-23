@@ -2,10 +2,12 @@ import {useEffect, useRef} from 'react';
 import notifee, {AuthorizationStatus} from '@notifee/react-native';
 import {storage, Storage} from '../utils/storage';
 import {
+  createNextDailyReadyNotification,
   requestNotificationPermission,
   type NotiPermissionSource,
 } from '../utils/notifee';
 import {ensureFirstLaunchTimestamp} from '../utils/acquisition';
+import {getTodayDailyWrongCount} from '../utils/dailyReturn';
 import {logError} from '../utils/error';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -122,6 +124,14 @@ async function runPermissionFlow(): Promise<void> {
 
     const granted = await requestNotificationPermission(undefined, source);
     storage.set(Storage.NotiPermissionGranted, granted);
+    if (!granted) return;
+
+    // The result screen could not schedule this before notifications were
+    // allowed.
+    const wrongCount = getTodayDailyWrongCount();
+    if (wrongCount !== null) {
+      await createNextDailyReadyNotification({wrongCount});
+    }
   } catch (error) {
     logError(error, 'useNotificationPermissionFlow');
   }

@@ -10,6 +10,7 @@ const mockJoinLeague = jest.fn(() => Promise.resolve());
 const mockLogEvent = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 const mockSetSignInRequireModalVisible = jest.fn();
 let mockIsAuthenticated = false;
 let mockMyLeague: null | {id: string} = null;
@@ -93,6 +94,7 @@ jest.mock('expo-router', () => ({
     back: mockBack,
     canGoBack: mockCanGoBack,
     push: mockPush,
+    dismissTo: mockDismissTo,
     replace: mockReplace,
   }),
 }));
@@ -395,7 +397,7 @@ describe('DailyResult', () => {
     });
 
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
+    expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)');
   });
 
   it('describes the quiz just finished, not the one that replaced it', async () => {
