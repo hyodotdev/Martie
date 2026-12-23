@@ -388,6 +388,14 @@ workflows:
       - *check_expo_token
       - *check_version_code
       - *firebase_from_eas
+      # The app's public key from the Amazon console. *.pem stays out of the
+      # repository, so the EAS production environment keeps it.
+      - name: Write the Amazon Appstore key from EAS
+        script: |
+          set -euo pipefail
+          bunx eas-cli@23.0.0 env:exec production --non-interactive \
+            'printenv AMAZON_APPSTORE_KEY_BASE64 | base64 --decode > AppstoreAuthenticationKey.pem'
+          openssl pkey -pubin -noout -in AppstoreAuthenticationKey.pem
       # Read-only: proves the credentials and shows the edit the upload
       # would change, before the long build. Runs with upload off too.
       - name: Check the Amazon access
@@ -412,6 +420,9 @@ workflows:
             || { echo "APK versionCode is not $VERSION_CODE"; exit 1; }
           grep -c "native-code: 'arm64-v8a' 'armeabi-v7a'$" <<< "$badging" > /dev/null \
             || { echo "Fire OS APK must hold armeabi-v7a and arm64-v8a"; exit 1; }
+          unzip -p "$apk" assets/AppstoreAuthenticationKey.pem \
+            | cmp - AppstoreAuthenticationKey.pem \
+            || { echo "Fire OS APK lacks the Amazon Appstore key"; exit 1; }
           unzip -p "$apk" assets/index.android.bundle \
             | grep -a -c martie-server.hyo.dev > /dev/null
           echo "Signed with the upload key; versionCode $VERSION_CODE; bundle targets martie-server.hyo.dev"

@@ -160,6 +160,10 @@ export default ({config}: ConfigContext): ExpoConfig => ({
           horizon: {
             appId: isHorizonOsBuild ? metaHorizonAppId : undefined,
           },
+          // Amazon's SDK refuses every purchase call without the app's key.
+          ...(isAmazonAppstoreBuild
+            ? {amazon: {appstoreKey: './AppstoreAuthenticationKey.pem'}}
+            : {}),
         },
       },
     ],
