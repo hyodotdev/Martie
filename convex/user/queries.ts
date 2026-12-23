@@ -1,5 +1,20 @@
 import {query} from '../_generated/server';
+import type {Doc} from '../_generated/dataModel';
 import {getAuthUserId} from '../utils/auth';
+import {isPremiumActive} from '../utils/premium';
+import {streakToday, streakYesterday} from '../utils/streakDate';
+
+/**
+ * The streak still alive today. The stored count is only rewritten by the next
+ * daily quiz, so a missed day without a freeze has to be noticed here.
+ */
+function liveStreak(profile: Doc<'userProfiles'>): number {
+  const isAlive =
+    profile.lastStreakDate === streakToday() ||
+    profile.lastStreakDate === streakYesterday() ||
+    (profile.streakFreezeCount ?? 0) > 0;
+  return isAlive ? (profile.currentStreak ?? 0) : 0;
+}
 
 export const currentUser = query({
   handler: async (ctx) => {
@@ -15,7 +30,7 @@ export const currentUser = query({
 
       const profile = await ctx.db
         .query('userProfiles')
-        .withIndex('by_user', (q: any) => q.eq('userId', userId))
+        .withIndex('by_user', (q) => q.eq('userId', userId))
         .first();
 
       let avatarUrl: string | null = null;
@@ -37,12 +52,16 @@ export const currentUser = query({
         avatarUrl,
         lastQuizCursor: profile?.lastQuizCursor,
         // Streak fields
-        currentStreak: profile?.currentStreak ?? 0,
+        currentStreak: profile ? liveStreak(profile) : 0,
         longestStreak: profile?.longestStreak ?? 0,
         lastStreakDate: profile?.lastStreakDate,
         streakFreezeCount: profile?.streakFreezeCount ?? 0,
         // Feather
         featherCount: profile?.featherCount ?? 0,
+        // Premium verified by the server, whichever store sold it.
+        isPremium: profile ? isPremiumActive(profile) : false,
+        premiumExpiration: profile?.premiumExpiration,
+        hasCertifiedBadge: profile?.hasCertifiedBadge ?? false,
       };
     } catch (error) {
       console.error('Failed to fetch current user:', error);
@@ -54,15 +73,11 @@ export const currentUser = query({
 export const getUserCategories = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error('Not authenticated');
-
-    const user = await ctx.db.get(userId);
-
-    if (!user?.email) throw new Error('User not found');
+    if (!userId) return [];
 
     const profile = await ctx.db
       .query('userProfiles')
-      .withIndex('by_user', (q: any) => q.eq('userId', userId))
+      .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
 
     return profile?.categoryIds || [];

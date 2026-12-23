@@ -70,18 +70,27 @@ type FinishRouteParams = {
 };
 
 function DailyQuizPage(): JSX.Element {
-  const {replace} = useRouter();
+  const {dismissTo, replace} = useRouter();
   const navigation = useNavigation();
   const {theme} = useCPK();
   const {top} = useSafeAreaInsets();
   const audioTimerPlayer = useAudioPlayer(AUDIO_TIMER);
   const audioPianoPlayer = useAudioPlayer(AUDIO_PIANO);
   const [volume, setVolume] = useMMKVNumber(Storage.Volume);
+  const currentVolume =
+    typeof volume === 'number' && !Number.isNaN(volume) ? volume : 1;
+  const volumeAccessibilityLabel =
+    currentVolume === 1
+      ? t('common.volumeHigh')
+      : currentVolume === 0
+        ? t('common.volumeMuted')
+        : t('common.volumeMedium');
 
   const locale = getLocale();
   const quizLanguage = QUIZ_LANGUAGE_MAP[locale] || 'en';
   const latestChallenge = useQuery(api.dailyChallenge.queries.getToday, {
     language: quizLanguage,
+    followDay: true,
   });
   // The query moves to the next quiz when the UTC day changes. Keep the one
   // the player started, or the questions would change under them.
@@ -185,9 +194,10 @@ function DailyQuizPage(): JSX.Element {
     sessionStateRef.current = {quizIndex, answeredCount: results.length};
   }, [quizIndex, results.length]);
 
-  usePreventRemove(preventLeaving, () => {
+  // There is nothing to lose while the quiz still loads.
+  const hasQuiz = !!currentQuiz;
+  usePreventRemove(preventLeaving && hasQuiz, () => {
     if (didCompleteRef.current) return;
-    stopQuizAudio();
     toast(t('daily.completeToLeave'));
   });
 
@@ -221,13 +231,13 @@ function DailyQuizPage(): JSX.Element {
   // Block Android hardware back until the quiz is completed.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (didCompleteRef.current || canLeaveUnsavedRef.current) return false;
-      stopQuizAudio();
+      if (!hasQuiz || didCompleteRef.current || canLeaveUnsavedRef.current)
+        return false;
       toast(t('daily.completeToLeave'));
       return true;
     });
     return () => sub.remove();
-  }, [stopQuizAudio]);
+  }, [hasQuiz]);
 
   // Detect abandonment: unmount without completion after at least one
   // answer. Reads category from a ref so a query refetch (which would
@@ -354,7 +364,7 @@ function DailyQuizPage(): JSX.Element {
         timerRef.current.stop();
       }
     };
-  }, [handlePressAnswer, isTimerRunning, timer]);
+  }, [currentQuiz, handlePressAnswer, isTimerRunning, timer]);
 
   const handleFinish = useCallback(async () => {
     if (didCompleteRef.current || isFinishingRef.current) return;
@@ -496,14 +506,14 @@ function DailyQuizPage(): JSX.Element {
     let replaceHandle: ReturnType<typeof setTimeout> | undefined;
     const preventLeavingHandle = setTimeout(() => {
       setPreventLeaving(false);
-      replaceHandle = setTimeout(() => replace(HOME_ROUTE), 0);
+      replaceHandle = setTimeout(() => dismissTo(HOME_ROUTE), 0);
     }, 0);
 
     return () => {
       clearTimeout(preventLeavingHandle);
       if (replaceHandle) clearTimeout(replaceHandle);
     };
-  }, [currentQuiz, dailyChallenge, quizzes.length, replace]);
+  }, [currentQuiz, dailyChallenge, dismissTo, quizzes.length]);
 
   if (dailyChallenge === undefined || !currentQuiz) {
     return (
@@ -511,7 +521,7 @@ function DailyQuizPage(): JSX.Element {
         <Stack.Screen
           options={{
             headerShown: false,
-            gestureEnabled: false,
+            gestureEnabled: true,
             headerBackButtonMenuEnabled: false,
           }}
         />
@@ -566,19 +576,19 @@ function DailyQuizPage(): JSX.Element {
         >
           <IconButton
             icon={
-              volume === 1
+              currentVolume === 1
                 ? 'SpeakerHigh'
-                : volume === 0
+                : currentVolume === 0
                   ? 'SpeakerSimpleSlash'
                   : 'SpeakerSimpleLow'
             }
             size="small"
             color="light"
             onPress={() => {
-              if (volume === 1) {
+              if (currentVolume === 1) {
                 safeSetAudioPlayerVolume(audioPianoPlayer, 0);
                 setVolume(0);
-              } else if (volume === 0) {
+              } else if (currentVolume === 0) {
                 safeSetAudioPlayerVolume(audioPianoPlayer, 0.5);
                 setVolume(0.5);
               } else {
@@ -590,6 +600,10 @@ function DailyQuizPage(): JSX.Element {
               container: css`
                 padding: 6px;
               `,
+            }}
+            accessibilityLabel={volumeAccessibilityLabel}
+            touchableHighlightProps={{
+              accessibilityHint: t('common.changeVolume'),
             }}
           />
           <View
@@ -615,15 +629,11 @@ function DailyQuizPage(): JSX.Element {
       </Header>
       <Content>
         <QuizView
-          style={css`
-            flex: 1;
-            align-self: stretch;
-            padding: 32px 24px 0px;
-          `}
           selectedOption={selectedOption}
           onContinue={handleContinue}
           onPressAnswer={handlePressAnswer}
           quiz={currentQuiz}
+          isLastQuestion={quizIndex >= quizzes.length - 1}
           timeSpentMs={timeSpentMs}
           allowStudyInDetail={false}
           savesResult={false}

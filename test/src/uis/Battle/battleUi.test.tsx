@@ -12,6 +12,8 @@ import BattlePlay, {
 import BattleResult, {myResult} from '../../../../src/uis/Battle/BattleResult';
 import BattleRecordCard from '../../../../src/uis/Battle/BattleRecordCard';
 import BattleLobby from '../../../../src/uis/Battle/BattleLobby';
+import LaunchCountdown from '../../../../src/uis/Battle/LaunchCountdown';
+import {t} from '../../../../src/STRINGS';
 import {noticeArt} from '../../../../src/uis/Battle/BattleNotice';
 import {StickerButton, paperTint} from '../../../../src/uis/Battle/Sticker';
 import {
@@ -108,6 +110,7 @@ const room = (overrides: Partial<BattleRoom> = {}): BattleRoom => ({
   endReason: null,
   forfeitedBy: null,
   rematchCode: null,
+  rematchHostSeenAt: null,
   round: round(),
   ...overrides,
 });
@@ -236,9 +239,11 @@ describe('BattleResult', () => {
             hostScore: 3,
             guestScore: 5,
             rematchCode: 'wxyz2345',
+            rematchHostSeenAt: Date.now(),
             round: null,
           })}
           myRole="host"
+          offsetMs={0}
           isBusy={false}
           onRematch={jest.fn()}
           onJoinRematch={onJoinRematch}
@@ -249,6 +254,32 @@ describe('BattleResult', () => {
     await fireEvent.press(await screen.findByText('Join the rematch'));
     expect(onJoinRematch).toHaveBeenCalledWith('wxyz2345');
   });
+
+  it('offers a new rematch when whoever opened one has left', async () => {
+    const onRematch = jest.fn();
+    await render(
+      createTestElement(
+        <BattleResult
+          room={room({
+            status: 'finished',
+            outcome: 'guest',
+            rematchCode: 'wxyz2345',
+            rematchHostSeenAt: Date.now() - 60_000,
+            round: null,
+          })}
+          myRole="host"
+          offsetMs={0}
+          isBusy={false}
+          onRematch={onRematch}
+          onJoinRematch={jest.fn()}
+          onHome={jest.fn()}
+        />,
+      ),
+    );
+    await fireEvent.press(await screen.findByText('Rematch'));
+    expect(onRematch).toHaveBeenCalled();
+    expect(screen.queryByText('Join the rematch')).toBeNull();
+  });
 });
 
 describe('a match without a stake', () => {
@@ -258,6 +289,7 @@ describe('a match without a stake', () => {
         <BattleResult
           room={room({status: 'finished', outcome: 'host', round: null, stake: 0})}
           myRole="host"
+          offsetMs={0}
           isBusy={false}
           onRematch={jest.fn()}
           onJoinRematch={jest.fn()}
@@ -286,6 +318,7 @@ describe('tie-break note', () => {
             ...overrides,
           })}
           myRole="host"
+          offsetMs={0}
           isBusy={false}
           onRematch={jest.fn()}
           onJoinRematch={jest.fn()}
@@ -324,6 +357,7 @@ describe('battle records', () => {
         <BattleResult
           room={room({status: 'finished', outcome: 'host', round: null, headToHead})}
           myRole="host"
+          offsetMs={0}
           isBusy={false}
           onRematch={jest.fn()}
           onJoinRematch={jest.fn()}
@@ -556,5 +590,29 @@ describe('kicking the guest', () => {
     expect(noticeArt('kicked').emoji).toBe('👋');
     expect(noticeArt('closed').emoji).toBe('🚪');
     expect(noticeArt('host_offline').emoji).toBe('💤');
+  });
+});
+
+describe('LaunchCountdown', () => {
+  it.each([
+    [0, 'Friendly match'],
+    [4, t('battle.potLabel', {pot: 4})],
+  ])('labels a pot of %i as "%s"', async (pot, label) => {
+    await render(
+      createTestElement(
+        <LaunchCountdown
+          launchAt={Date.now() + 5000}
+          offsetMs={0}
+          me={room().host}
+          opponent={room().guest}
+          myColor="#F25548"
+          pot={pot}
+          isBusy={false}
+          onCancel={jest.fn()}
+        />,
+      ),
+    );
+
+    expect(screen.getByText(label)).toBeTruthy();
   });
 });

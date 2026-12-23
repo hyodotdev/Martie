@@ -1,6 +1,6 @@
 ---
 name: loop-review
-description: Run Martie's complete change-to-merge loop from the latest origin/main; create a semantic branch, implement and verify the change, stabilize with review-self, commit and open a PR, poll CI every five minutes and fall back to review-self when CodeRabbit is silent, fix and reverify findings, gate device regression, and merge only when the exact head is clean. Use when the user runs `/loop-review` or `$loop-review`, or asks for the recurring review-self then commit --pr then review-pr until clean then merge workflow.
+description: Run Martie's complete change-to-merge loop from the latest origin/main; create a semantic branch, implement and verify the change, stabilize with review-self, commit and open a PR, poll CI every five minutes and fall back to review-self when Gitdog is silent, fix and reverify findings, gate device regression, and merge only when the exact head is clean. Use when the user runs `/loop-review` or `$loop-review`, or asks for the recurring review-self then commit --pr then review-pr until clean then merge workflow.
 ---
 
 # Loop Review (Claude Code)

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useLayoutEffect, useRef} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {AppState, Platform} from 'react-native';
 import {toast} from '@backpackapp-io/react-native-toast';
 import {useAction, useConvexAuth, useQuery} from 'convex/react';
@@ -47,11 +47,10 @@ export async function listUnfinishedPurchases(): Promise<Purchase[]> {
   return purchases.filter((purchase) => {
     if (BULB_PACK_SKUS.includes(purchase.productId)) return true;
     if (isAmazonPurchase(purchase)) {
-      // Amazon always lists an owned badge; a recorded buyer means it is open.
-      return (
-        purchase.productId === CERTIFIED_BADGE_SKU &&
-        getAmazonBuyers(purchase.productId).length > 0
-      );
+      // Amazon always lists what is owned; a recorded buyer means it is open.
+      const productId =
+        getSubscriptionPlanProductId(purchase) ?? purchase.productId;
+      return getAmazonBuyers(productId).length > 0;
     }
     return !(
       'isAcknowledgedAndroid' in purchase &&
@@ -192,6 +191,99 @@ export function useStorePurchaseCompletion(userId: string | undefined) {
     recoverStorePurchase,
     verifyAmazonPurchase,
   };
+}
+
+// The store renews a subscription without telling the server, so check again
+// shortly before the date the server knows about.
+const RENEWAL_CHECK_MS = 24 * 60 * 60 * 1000;
+// Longer timers fire at once.
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * Keeps premium in step with the account: applies what the server verified,
+ * and has it look at the store's subscription again when its date runs out.
+ */
+export function useServerPremium(connected: boolean): void {
+  const {isAuthenticated} = useConvexAuth();
+  const user = useQuery(
+    api.user.queries.currentUser,
+    isAuthenticated ? {} : 'skip',
+  );
+  const verifyPurchase = useAction(api.iap.verifyPurchase);
+  const verifyAmazonPurchase = useAction(api.amazon.verifyAmazonPurchase);
+  const expiration = isAuthenticated ? user?.premiumExpiration : undefined;
+  const userId = isAuthenticated ? user?._id : undefined;
+  // The query does not run again just because the date passed.
+  const [endedAt, setEndedAt] = useState<number>();
+  const isPremium =
+    isAuthenticated &&
+    user?.isPremium === true &&
+    (expiration === undefined || expiration !== endedAt);
+
+  useEffect(() => {
+    useUserStore.getState().setServerPremium(isPremium);
+  }, [isPremium]);
+
+  useEffect(() => {
+    if (!expiration) return;
+    const check = () => {
+      if (expiration <= Date.now()) setEndedAt(expiration);
+    };
+    const timer = setTimeout(
+      check,
+      Math.min(Math.max(expiration - Date.now(), 0), MAX_TIMER_MS),
+    );
+    // Timers stop while the app is in the background.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [expiration]);
+
+  useEffect(() => {
+    // iOS hands every renewal over as an unfinished transaction instead.
+    if (!connected || !userId || !expiration || Platform.OS !== 'android')
+      return;
+    const verify = async (purchase: Purchase): Promise<void> => {
+      const productId = getSubscriptionPlanProductId(purchase);
+      if (!productId || !purchase.purchaseToken) return;
+      if (isAmazonPurchase(purchase)) {
+        await verifyAmazonPurchase({
+          productId,
+          ...getAmazonReceipt(purchase, purchase.purchaseToken),
+          renewalOnly: true,
+        });
+      } else if (isGooglePurchase(purchase)) {
+        await verifyPurchase({
+          packageName: 'dev.hyo.martie',
+          productId,
+          purchaseToken: purchase.purchaseToken,
+          completePurchase: true,
+        });
+      }
+    };
+    const refresh = async (): Promise<void> => {
+      if (expiration - Date.now() > RENEWAL_CHECK_MS) return;
+      try {
+        for (const purchase of await getAvailablePurchases()) {
+          await verify(purchase).catch(() =>
+            logEvent('premium_renewal_check_failed'),
+          );
+        }
+      } catch {
+        logEvent('premium_renewal_check_failed');
+      }
+    };
+    void refresh();
+    // The app can stay in memory past the renewal.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh();
+    });
+    return () => subscription.remove();
+  }, [connected, expiration, userId, verifyAmazonPurchase, verifyPurchase]);
 }
 
 /**

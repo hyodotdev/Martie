@@ -1,10 +1,13 @@
 import {Typography, useCPK} from 'cpk-ui';
 import {styled, css} from 'kstyled';
 import {
+  BATTLE_PRESENCE_STALE_MS,
   otherRole,
   type BattleRole,
 } from '../../../convex/battle/logic';
+import {useNow} from '../../hooks/useBattleCountdown';
 import {t} from '../../STRINGS';
+import {isSeenRecently} from '../../utils/battle';
 import {HeadToHead, MartieHost, PlayerAvatar, RIVAL_COLOR} from './BattleParts';
 import {Burst, CREAM, INK, SUN, Sticker, StickerButton} from './Sticker';
 import type {BattleRoom} from './types';
@@ -12,11 +15,14 @@ import type {BattleRoom} from './types';
 type Props = {
   room: BattleRoom;
   myRole: BattleRole;
+  offsetMs: number;
   isBusy: boolean;
   onRematch: () => void;
   onJoinRematch: (code: string) => void;
   onHome: () => void;
 };
+
+const PRESENCE_REFRESH_MS = 5000;
 
 export type MyResult = 'win' | 'loss' | 'draw';
 
@@ -31,12 +37,26 @@ export function myResult(
 export default function BattleResult({
   room,
   myRole,
+  offsetMs,
   isBusy,
   onRematch,
   onJoinRematch,
   onHome,
 }: Props): JSX.Element {
   const {theme} = useCPK();
+  const now = useNow(PRESENCE_REFRESH_MS);
+  // Whoever opened the rematch may have left; then offer a new one instead of
+  // an empty room.
+  const rematchCode =
+    room.rematchCode &&
+    isSeenRecently(
+      room.rematchHostSeenAt ?? undefined,
+      now,
+      offsetMs,
+      BATTLE_PRESENCE_STALE_MS,
+    )
+      ? room.rematchCode
+      : null;
   const result = myResult(room.outcome, myRole);
   const me = myRole === 'host' ? room.host : room.guest;
   const opponent = myRole === 'host' ? room.guest : room.host;
@@ -203,11 +223,11 @@ export default function BattleResult({
         <HeadToHead record={room.headToHead} opponentName={opponent.displayName} />
       ) : null}
 
-      {room.rematchCode ? (
+      {rematchCode ? (
         <StickerButton
           text={t('battle.joinRematch')}
           disabled={isBusy}
-          onPress={() => room.rematchCode && onJoinRematch(room.rematchCode)}
+          onPress={() => onJoinRematch(rematchCode)}
           color={theme.role.primary}
         />
       ) : (

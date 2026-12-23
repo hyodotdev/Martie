@@ -19,14 +19,30 @@ export const getToday = query({
     language: v.optional(
       v.union(v.literal('en'), v.literal('ko'), v.literal('ja')),
     ),
+    // Move to the next quiz while a screen stays open. Apps up to 2.9.0 must
+    // not: their quiz screen would swap its questions halfway through.
+    followDay: v.optional(v.boolean()),
   },
-  handler: async (ctx, {language = 'en'}) => {
+  handler: async (ctx, {language = 'en', followDay = false}) => {
     const today = streakToday();
 
-    const dailyChallenge = await ctx.db
-      .query('dailyChallenges')
-      .withIndex('by_date', (q) => q.eq('date', today))
-      .first();
+    // Reading the newest challenge makes this run again when the cron adds the
+    // next one at 00:00 UTC. A query on today's date alone would stay on
+    // yesterday, because nothing it read would change.
+    const newest = followDay
+      ? await ctx.db
+          .query('dailyChallenges')
+          .withIndex('by_date')
+          .order('desc')
+          .first()
+      : null;
+    const dailyChallenge =
+      newest?.date === today
+        ? newest
+        : await ctx.db
+            .query('dailyChallenges')
+            .withIndex('by_date', (q) => q.eq('date', today))
+            .first();
 
     if (!dailyChallenge) return null;
 
@@ -77,7 +93,7 @@ export const getToday = query({
       {name: string; avatarUrl: string | null}
     >();
     for (const profile of creatorProfiles) {
-      if (profile) {
+      if (profile && !profile.deletedAt) {
         let avatarUrl: string | null = null;
         if (profile.avatarUrlId) {
           try {

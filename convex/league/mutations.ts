@@ -38,13 +38,20 @@ export const weeklyReset = internalMutation({
   args: {},
   handler: async (ctx): Promise<void> => {
     const weekStart = getWeekStart();
+    const findSeat = createSeatFinder(ctx, weekStart);
     for (let i = 0; i < GROUPS_PER_RESET_RUN; i++) {
       const league = await ctx.db
         .query('leagues')
         .withIndex('by_weekStart', (q) => q.lt('weekStart', weekStart))
         .first();
       if (!league) return;
-      await settleGroup(ctx, league.groupId, league.weekStart);
+      await settleGroup(
+        ctx,
+        league.groupId,
+        league.weekStart,
+        weekStart,
+        findSeat,
+      );
     }
     await ctx.scheduler.runAfter(0, internal.league.mutations.weeklyReset, {});
   },

@@ -9,6 +9,11 @@ jest.mock('@codemagic/react-native-patch', () => ({
   restartApp: jest.fn(() => Promise.resolve()),
 }));
 
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {expoConfig: {extra: {iapStore: 'amazon'}}},
+}));
+
 jest.mock('../../../src/STRINGS', () => ({
   t: jest.fn((key: string) => key),
 }));
@@ -35,18 +40,19 @@ describe('FallbackComponent', () => {
     );
   });
 
-  it('opens the selected store URL and falls back to the landing page', async () => {
-    jest
-      .spyOn(Platform, 'select')
-      .mockImplementationOnce((options) => {
-        return (options as {default: string}).default;
-      });
+  it('opens the store this build came from', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
 
     const {getByLabelText} = await render(<FallbackComponent />);
 
     await fireEvent.press(getByLabelText('error.updateButton'));
 
-    expect(Linking.openURL).toHaveBeenCalledWith('https://hyo.dev/martie');
+    await waitFor(() => {
+      expect(Linking.openURL).toHaveBeenCalledWith(
+        'amzn://apps/android?p=dev.hyo.martie',
+      );
+    });
   });
 
   it('reloads the app when trying again', async () => {

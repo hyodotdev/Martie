@@ -14,40 +14,33 @@ export interface Category {
   localizedString: string;
 }
 
-export const categoriesMap: Category[] = [
-  {name: 'BASIC_SCIENCE', localizedString: t('categoriesMap.basicScience')},
-  {
-    name: 'DIGITAL_LITERACY',
-    localizedString: t('categoriesMap.digitalLiteracy'),
+const CATEGORIES = [
+  ['BASIC_SCIENCE', 'categoriesMap.basicScience'],
+  ['DIGITAL_LITERACY', 'categoriesMap.digitalLiteracy'],
+  ['ECONOMY_AND_FINANCE', 'categoriesMap.economyAndFinance'],
+  ['FIRST_AID_AND_SAFETY', 'categoriesMap.firstAidAndSafety'],
+  ['GENERAL_KNOWLEDGE', 'categoriesMap.generalKnowledge'],
+  ['GEOGRAPHY_AND_CULTURE', 'categoriesMap.geographyAndCulture'],
+  ['LAW_AND_RIGHTS', 'categoriesMap.lawAndRights'],
+  ['LIFE_HACKS', 'categoriesMap.lifeHacks'],
+  ['POP_CULTURE', 'categoriesMap.popCulture'],
+  ['WORLD_HISTORY', 'categoriesMap.worldHistory'],
+  ['HEALTH_AND_NUTRITION', 'categoriesMap.healthAndNutrition'],
+  ['PSYCHOLOGY', 'categoriesMap.psychology'],
+  ['ENVIRONMENT_AND_CLIMATE', 'categoriesMap.environmentAndClimate'],
+  ['TECHNOLOGY_AND_AI', 'categoriesMap.technologyAndAi'],
+  ['FOOD_AND_COOKING', 'categoriesMap.foodAndCooking'],
+  ['SPORTS', 'categoriesMap.sports'],
+  ['SPACE_AND_ASTRONOMY', 'categoriesMap.spaceAndAstronomy'],
+  ['ANIMALS_AND_NATURE', 'categoriesMap.animalsAndNature'],
+  ['ART_AND_MUSIC', 'categoriesMap.artAndMusic'],
+  ['LANGUAGE_AND_COMMUNICATION', 'categoriesMap.languageAndCommunication'],
+] as const;
+
+export const categoriesMap: Category[] = CATEGORIES.map(([name, key]) => ({
+  name,
+  // Read on every use so it follows a language change.
+  get localizedString() {
+    return t(key);
   },
-  {
-    name: 'ECONOMY_AND_FINANCE',
-    localizedString: t('categoriesMap.economyAndFinance'),
-  },
-  {
-    name: 'FIRST_AID_AND_SAFETY',
-    localizedString: t('categoriesMap.firstAidAndSafety'),
-  },
-  {
-    name: 'GENERAL_KNOWLEDGE',
-    localizedString: t('categoriesMap.generalKnowledge'),
-  },
-  {
-    name: 'GEOGRAPHY_AND_CULTURE',
-    localizedString: t('categoriesMap.geographyAndCulture'),
-  },
-  {name: 'LAW_AND_RIGHTS', localizedString: t('categoriesMap.lawAndRights')},
-  {name: 'LIFE_HACKS', localizedString: t('categoriesMap.lifeHacks')},
-  {name: 'POP_CULTURE', localizedString: t('categoriesMap.popCulture')},
-  {name: 'WORLD_HISTORY', localizedString: t('categoriesMap.worldHistory')},
-  {name: 'HEALTH_AND_NUTRITION', localizedString: t('categoriesMap.healthAndNutrition')},
-  {name: 'PSYCHOLOGY', localizedString: t('categoriesMap.psychology')},
-  {name: 'ENVIRONMENT_AND_CLIMATE', localizedString: t('categoriesMap.environmentAndClimate')},
-  {name: 'TECHNOLOGY_AND_AI', localizedString: t('categoriesMap.technologyAndAi')},
-  {name: 'FOOD_AND_COOKING', localizedString: t('categoriesMap.foodAndCooking')},
-  {name: 'SPORTS', localizedString: t('categoriesMap.sports')},
-  {name: 'SPACE_AND_ASTRONOMY', localizedString: t('categoriesMap.spaceAndAstronomy')},
-  {name: 'ANIMALS_AND_NATURE', localizedString: t('categoriesMap.animalsAndNature')},
-  {name: 'ART_AND_MUSIC', localizedString: t('categoriesMap.artAndMusic')},
-  {name: 'LANGUAGE_AND_COMMUNICATION', localizedString: t('categoriesMap.languageAndCommunication')},
-];
+}));

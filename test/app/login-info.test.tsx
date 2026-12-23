@@ -163,6 +163,11 @@ jest.mock('../../src/utils/analytics', () => ({
     mockResetAnalyticsUser(...args),
 }));
 
+const mockClearDailySummary = jest.fn();
+jest.mock('../../src/utils/dailyReturn', () => ({
+  clearDailyCompletionSummary: () => mockClearDailySummary(),
+}));
+
 jest.mock('../../src/utils/error', () => ({
   logError: (...args: unknown[]) => mockLogError(...args),
 }));
@@ -249,6 +254,7 @@ describe('LoginInfo', () => {
       expect(mockResetAnalyticsUser).toHaveBeenCalledTimes(1);
       expect(mockSignOut).toHaveBeenCalledTimes(1);
       expect(mockDismissAll).toHaveBeenCalledTimes(1);
+      expect(mockClearDailySummary).toHaveBeenCalledTimes(1);
       expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
     });
   });

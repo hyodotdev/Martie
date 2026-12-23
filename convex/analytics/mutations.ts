@@ -43,16 +43,17 @@ export const recordEvents = mutation({
       args.firstSeenAt,
       ...args.events.map((e) => e.occurredAt),
     ]) {
-      if (
-        !Number.isFinite(timestamp) ||
-        timestamp <= 0 ||
-        timestamp > Date.now() + 86_400_000
-      ) {
+      if (!Number.isFinite(timestamp) || timestamp <= 0) {
         throw new Error('Invalid event timestamp');
       }
     }
+    // A device whose clock ran ahead would resend a rejected batch forever, so
+    // future events are dropped and the first launch is capped at now.
+    const firstSeenAt = Math.min(args.firstSeenAt, Date.now());
+    const latest = Date.now() + 86_400_000;
 
     for (const event of args.events) {
+      if (event.occurredAt > latest) continue;
       const source = event.source.trim().slice(0, 64) || 'unattributed';
       const visitor = await ctx.db
         .query('analyticsVisitors')
@@ -100,9 +101,9 @@ export const recordEvents = mutation({
       } else {
         await ctx.db.insert('analyticsVisitors', {
           visitorId: args.visitorId,
-          firstSeenAt: args.firstSeenAt,
+          firstSeenAt,
           firstSeenDay: analyticsDay(
-            args.firstSeenAt,
+            firstSeenAt,
             args.firstSeenUtcOffsetMinutes,
           ),
           isNewInstall: args.isNewInstall,

@@ -43,8 +43,6 @@ describe('billingMethods', () => {
     const locales = {de, en, es, fr, ja, ko, th, tw, vi};
     const keys = [
       'purchase.altBilling.chooseTitle',
-      'purchase.altBilling.chooseMessage',
-      'purchase.altBilling.billingChoiceDisclosure',
       'purchase.altBilling.missingClientKey',
       'purchase.altBilling.testModeSandboxNote',
       ...BILLING_METHODS.flatMap((method) => [

@@ -10,13 +10,13 @@ import Bubble from '../../Bubble/Bubble';
 import MartieCommentator from '../../MartieCommentator';
 import {answerMood} from '../../MartieCommentator/lines';
 import {t} from '../../../STRINGS';
-import {ScrollView, View} from 'react-native';
+import {Linking, ScrollView, View} from 'react-native';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {useRouter} from 'expo-router';
-import {Linking} from 'react-native';
 import {ResultUIProps} from './types';
 import {QuizOptionWithDescription} from '../../../types';
 import {useModelStatus} from '../../../hooks/useModelStatus';
+import {logError} from '../../../utils/error';
 
 function ResultMobile({
   quiz,
@@ -38,7 +38,9 @@ function ResultMobile({
   const handleStudyInDetail = () => {
     if (aiUnavailable) {
       const query = encodeURIComponent(quiz.description);
-      Linking.openURL(`https://www.google.com/search?q=${query}`);
+      void Linking.openURL(`https://www.google.com/search?q=${query}`).catch(
+        (error) => logError(error, 'open-google-search'),
+      );
     } else {
       push({
         pathname: '/chat',
@@ -188,12 +190,14 @@ function ResultMobile({
         <Button
           hapticFeedback={ImpactFeedbackStyle.Soft}
           onPress={onContinue}
-          text={isLastQuestion ? t('common.complete') : t('common.nextQuestion')}
+          text={
+            isLastQuestion ? t('common.complete') : t('common.nextQuestion')
+          }
           borderRadius={12}
           disabled={isContinuePending}
           color={isCorrect ? 'success' : 'danger'}
           style={css`
-            margin: 12px 8px 16px 8px;
+            margin: 12px 0 16px 0;
             width: 100%;
           `}
           styles={{

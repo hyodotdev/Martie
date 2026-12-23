@@ -1,6 +1,7 @@
 import {paginationOptsValidator} from 'convex/server';
 import {v} from 'convex/values';
 import {query} from '../_generated/server';
+import type {Doc} from '../_generated/dataModel';
 import {getAuthUserId} from '../utils/auth';
 import {assertAdmin} from './helpers';
 import {isAdminEmail} from '../utils/emailList';
@@ -26,6 +27,10 @@ export const amIAdmin = query({
     return isAdminEmail(user?.email);
   },
 });
+
+// The author earns one feather per player, not per correct answer.
+const countFeathers = (results: Doc<'quizResults'>[]): number =>
+  new Set(results.filter((r) => r.isCorrect).map((r) => r.userId)).size;
 
 /**
  * 내 퀴즈 제출 목록
@@ -80,7 +85,7 @@ export const getMySubmissionsPaginated = query({
         return {
           ...sub,
           solveCount: results.length,
-          feathersEarned: results.filter((r) => r.isCorrect).length,
+          feathersEarned: countFeathers(results),
         };
       }),
     );
@@ -117,7 +122,6 @@ export const getMyCreatedQuizStats = query({
           .collect();
 
         const solveCount = allResults.length;
-        const correctCount = allResults.filter((r) => r.isCorrect).length;
 
         // 퀴즈 질문 텍스트 가져오기
         const langData = await ctx.db
@@ -130,7 +134,7 @@ export const getMyCreatedQuizStats = query({
           quizKey: quiz.key,
           questionText: langData?.value || quiz.key,
           solveCount,
-          feathersEarned: correctCount, // 정답 1개당 1 Feather
+          feathersEarned: countFeathers(allResults),
           categoryId: quiz.categoryId,
         };
       }),

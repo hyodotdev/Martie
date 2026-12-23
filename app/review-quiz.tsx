@@ -6,7 +6,7 @@
 import {useState, useEffect, useCallback, useRef} from 'react';
 import {View, ScrollView} from 'react-native';
 import {Stack, useNavigation, useRouter} from 'expo-router';
-import {Typography, useCPK} from 'cpk-ui';
+import {IconButton, Typography, useCPK} from 'cpk-ui';
 import {styled, css} from 'kstyled';
 import {withErrorBoundary} from '../src/hoc/withErrorBoundary';
 import {t, getLocale} from '../src/STRINGS';
@@ -36,7 +36,7 @@ import {useMMKVNumber} from 'react-native-mmkv';
 import {Storage} from '../src/utils/storage';
 import type {QuizOptionWithDescription} from '../src/types';
 import {toast} from '@backpackapp-io/react-native-toast';
-import {IconButton} from 'cpk-ui';
+import {logError} from '../src/utils/error';
 
 const QUIZ_LANGUAGE_MAP: Record<string, 'en' | 'ko' | 'ja'> = {
   ko: 'ko',
@@ -45,7 +45,7 @@ const QUIZ_LANGUAGE_MAP: Record<string, 'en' | 'ko' | 'ja'> = {
 };
 
 function ReviewQuizPage(): JSX.Element {
-  const {replace} = useRouter();
+  const {dismissTo} = useRouter();
   const navigation = useNavigation();
   const {theme} = useCPK();
   const {top} = useSafeAreaInsets();
@@ -68,12 +68,15 @@ function ReviewQuizPage(): JSX.Element {
     useState<QuizOptionWithDescription | null>(null);
   const [isContinueProcessing, setIsContinueProcessing] = useState(false);
   const [masteredCount, setMasteredCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
   const timerRef = useRef<ReturnType<typeof createSafeTimer> | null>(null);
 
   // Each answer takes its review out of the live list. Step through the list
   // this session started with, or questions would be skipped.
   const [sessionReviews, setSessionReviews] = useState(pendingReviews);
-  if (!sessionReviews && pendingReviews) setSessionReviews(pendingReviews);
+  // It is empty for a moment before the sign-in is ready.
+  if (!sessionReviews?.length && pendingReviews?.length)
+    setSessionReviews(pendingReviews);
 
   const reviews = sessionReviews ?? [];
   const currentReview = reviews[quizIndex];
@@ -143,8 +146,10 @@ function ReviewQuizPage(): JSX.Element {
       safePlayAudioPlayer(audioPianoPlayer);
     }
 
-    if (isDanger && !safeIsAudioPlayerPlaying(audioTimerPlayer)) {
-      safePlayAudioPlayer(audioTimerPlayer);
+    if (isDanger) {
+      if (!safeIsAudioPlayerPlaying(audioTimerPlayer)) {
+        safePlayAudioPlayer(audioTimerPlayer);
+      }
       return;
     }
 
@@ -202,20 +207,23 @@ function ReviewQuizPage(): JSX.Element {
     if (timerRef.current) timerRef.current.stop();
 
     const isCorrect = selectedOption?.isAnswer ?? false;
+    if (!isCorrect) setWrongCount((p) => p + 1);
 
     // 복습 결과 서버에 전송
     let didMaster = false;
     try {
       const result = await submitReview({
-        reviewId: currentReview.reviewId as any,
+        reviewId: currentReview.reviewId,
         isCorrect,
       });
       if (result?.mastered) {
         didMaster = true;
         setMasteredCount((p) => p + 1);
       }
-    } catch {
-      // 에러 무시
+    } catch (error) {
+      // It stays due and comes back in the next review.
+      logError(error, 'review-quiz-submit');
+      toast.error(t('error.tryAgain'));
     }
 
     const isLast = quizIndex >= totalReviews - 1;
@@ -225,9 +233,11 @@ function ReviewQuizPage(): JSX.Element {
       toast.success(
         didMaster || masteredCount > 0
           ? t('discover.reviewMastered')
-          : t('discover.reviewReset'),
+          : isCorrect && wrongCount === 0
+            ? t('quiz.scoreExcellent')
+            : t('discover.reviewReset'),
       );
-      replace('/(tabs)/articles');
+      dismissTo('/(tabs)/articles');
     } else {
       setQuizIndex((p) => p + 1);
       setTimer(QUIZ_TIME_IN_SECONDS);
@@ -243,18 +253,19 @@ function ReviewQuizPage(): JSX.Element {
     selectedOption,
     submitReview,
     isContinueProcessing,
-    replace,
+    dismissTo,
     stopQuizAudio,
     masteredCount,
+    wrongCount,
   ]);
 
-  if (!sessionReviews || totalReviews === 0) {
+  if (totalReviews === 0) {
     return (
       <>
         <Stack.Screen
           options={{headerShown: true, title: t('discover.reviewTitle')}}
         />
-        {!sessionReviews ? (
+        {!pendingReviews ? (
           <CustomLoadingIndicator />
         ) : (
           <EmptyContainer>
@@ -266,7 +277,7 @@ function ReviewQuizPage(): JSX.Element {
             </Typography.Heading5>
             <ButtonMartie
               hapticFeedback={ImpactFeedbackStyle.Soft}
-              onPress={() => replace('/(tabs)/articles')}
+              onPress={() => dismissTo('/(tabs)/articles')}
               text={t('common.return')}
               borderRadius={12}
               styles={{
@@ -391,15 +402,11 @@ function ReviewQuizPage(): JSX.Element {
       </Header>
       <Content>
         <QuizView
-          style={css`
-            flex: 1;
-            align-self: stretch;
-            padding: 32px 24px 0;
-          `}
           selectedOption={selectedOption}
+          isLastQuestion={quizIndex >= totalReviews - 1}
           onContinue={handleContinue}
           onPressAnswer={handlePressAnswer}
-          quiz={currentReview.quiz as any}
+          quiz={currentReview.quiz}
           timeSpentMs={(QUIZ_TIME_IN_SECONDS - timer) * 1000}
           isTimeRunningOut={isDanger}
         />

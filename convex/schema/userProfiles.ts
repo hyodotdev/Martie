@@ -41,6 +41,9 @@ export const userProfilesTable = defineTable({
   lastCheckInDate: v.optional(v.string()),
   rechargeDate: v.optional(v.string()),
   rechargeCount: v.optional(v.number()),
+  // Letters sent to Martie today (UTC day key).
+  inquiryDate: v.optional(v.string()),
+  inquiryCount: v.optional(v.number()),
   // Quiz results after this ISO time have not been converted to level points.
   lastPointsSyncAt: v.optional(v.string()),
   // Guest (local) bulbs can be merged into an account only once.
@@ -48,4 +51,5 @@ export const userProfilesTable = defineTable({
 })
   .index('by_email', ['email'])
   .index('by_user', ['userId'])
-  .index('by_referralCode', ['referralCode']);
+  .index('by_referralCode', ['referralCode'])
+  .index('by_displayName', ['displayName']);

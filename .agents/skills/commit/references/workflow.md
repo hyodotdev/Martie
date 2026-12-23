@@ -81,13 +81,17 @@ git diff --cached --name-only
 
 ### 5. Pre-commit Checks (run locally before committing)
 
-The husky pre-commit hook runs these automatically, but run them manually first to catch errors early:
+Run these yourself before committing:
 
 ```bash
 bun lint:all
 bun tsc --noEmit
-bun test
+bun run test   # jest in band; never a bare `bun test`
 ```
+
+The husky hooks (installed by `bun install`) are a backstop: `pre-commit` runs
+`bun lint:all` and `bun tsc --noEmit`, and `commit-msg` runs commitlint. They do
+not run the tests; CI does.
 
 If any check fails, fix the issues before committing.
 

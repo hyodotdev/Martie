@@ -4,6 +4,8 @@ import React from 'react';
 
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
+const mockReplace = jest.fn();
 type SendSignInLinkResult =
   | {success: true; browserSecret: string}
   | {success: false; error: string};
@@ -50,6 +52,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({
     navigate: mockNavigate,
     back: mockBack,
+    canGoBack: mockCanGoBack,
+    replace: mockReplace,
   }),
 }));
 
@@ -279,6 +283,19 @@ describe('SignIn', () => {
     });
     expect(mockSavePendingSignInLink).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('closes to home when nothing is behind the screen', async () => {
+    const {getByTestId} = await render(<SignIn />);
+
+    await fireEvent.press(getByTestId('close-button'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    mockCanGoBack.mockReturnValueOnce(false);
+    await fireEvent.press(getByTestId('close-button'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
   });
 
   it('labels close and policy links for assistive tech', async () => {

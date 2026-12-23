@@ -30,8 +30,7 @@ that doesn't touch user-facing screens.
   serial never starts with `emulator-`; skip headsets and TV sticks) and
   export `ANDROID_SERIAL` so every `adb` call targets it.
 - If Metro is not running on port 8081, start it (`bun start`) in the
-  background and wait until log line "Logs for your project will appear
-  below." appears.
+  background and wait until `http://localhost:8081/status` answers.
 - App data is wiped at the start of every run via `pm clear` so each run
   starts from a clean fresh-install state. On a physical device this wipes
   that device's Martie data, so do it only on a test device or after the user
@@ -64,10 +63,13 @@ export ANDROID_SERIAL=<serial>
 adb shell dumpsys package dev.hyo.martie | grep pkgFlags   # must list DEBUGGABLE
 
 # metro (only if not already up)
-curl -sf http://localhost:8081/status >/dev/null || (
-  bun start > /tmp/metro.log 2>&1 &
-  until grep -q "Logs for your project" /tmp/metro.log 2>/dev/null; do sleep 2; done
-)
+# the pid file exists only when this run started it; Cleanup reads it
+rm -f /tmp/martie-e2e-metro.pid
+if ! curl -sf http://localhost:8081/status >/dev/null; then
+  bun start > /tmp/martie-e2e-metro.log 2>&1 &
+  echo $! > /tmp/martie-e2e-metro.pid
+  until curl -sf http://localhost:8081/status >/dev/null; do sleep 2; done
+fi
 
 # dev build talking to local metro
 adb reverse tcp:8081 tcp:8081
@@ -164,7 +166,10 @@ Take screenshot. Expect **both**:
 # leave the device connected, drop the port reverse, and stop the metro we
 # started (don't kill the user's pre-existing metro)
 adb reverse --remove tcp:8081
-[ -n "$METRO_PID" ] && kill "$METRO_PID" 2>/dev/null
+if [ -f /tmp/martie-e2e-metro.pid ]; then
+  kill "$(cat /tmp/martie-e2e-metro.pid)" 2>/dev/null
+  rm -f /tmp/martie-e2e-metro.pid
+fi
 ```
 
 ---
@@ -186,8 +191,9 @@ user first.
 
 ## Out-of-scope (acknowledge but skip)
 
-- **Login + signed-in league join** — needs OTP from email; can't be
-  automated reliably. Note in the report as "skipped (manual OTP needed)".
+- **Login + signed-in league join** — not part of this guest loop. `SKILL.md`
+  ("Logged-In Replay Path") says how to sign in on the dev backend. Note it in
+  the report as skipped when you do not run it.
 - **Long localized answer wrap** — depends on whether today's daily has
   long options; visual verification only when applicable. The unit-style
   CSS check (`min-height` + `padding-top/bottom` in QuizView mobile/tablet)

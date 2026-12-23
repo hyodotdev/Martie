@@ -12,8 +12,7 @@ otherwise.
 ## Scope
 
 - The app in this repository and its Convex backend functions.
-- Values in `app.config.ts`, `src/utils/levelPlayConfig.ts` and
-  `public/.well-known/` are public identifiers that ship in every binary; they
-  are not secrets.
-- Secrets (payment, Google service account, OpenAI, Resend keys, admin and
+- Values in `app.config.ts` and `ads.config.js` are
+  public identifiers that ship in every binary; they are not secrets.
+- Secrets (payment, Google service account, Resend keys, admin and
   review accounts) live only in the Convex and EAS environments, never in git.

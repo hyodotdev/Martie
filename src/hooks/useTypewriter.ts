@@ -11,6 +11,12 @@ export const useTypewriter = (
   const typingIntervalRef = useRef<NodeJS.Timeout>(undefined);
   const currentTextRef = useRef(text);
   const isCompletedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+
+  // Callers pass an inline callback, which must not restart the typing.
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     // 새로운 텍스트가 들어오면 초기화
@@ -21,27 +27,18 @@ export const useTypewriter = (
       setDisplayText('');
     }
 
+    if (isCompletedRef.current) return;
+
     const startTyping = () => {
-      if (typingIntervalRef.current) {
-        clearInterval(typingIntervalRef.current);
-      }
-
       typingIntervalRef.current = setInterval(() => {
-        if (currentIndexRef.current <= text.length) {
-          setDisplayText(text.slice(0, currentIndexRef.current));
-          currentIndexRef.current += 1;
+        setDisplayText(text.slice(0, currentIndexRef.current));
+        currentIndexRef.current += 1;
 
-          // 타이핑이 완료되었을 때
-          if (
-            currentIndexRef.current > text.length &&
-            !isCompletedRef.current
-          ) {
-            isCompletedRef.current = true;
-            if (typingIntervalRef.current) {
-              clearInterval(typingIntervalRef.current);
-            }
-            onComplete?.(true);
-          }
+        // 타이핑이 완료되었을 때
+        if (currentIndexRef.current > text.length) {
+          isCompletedRef.current = true;
+          clearInterval(typingIntervalRef.current);
+          onCompleteRef.current?.(true);
         }
       }, speed);
     };
@@ -50,11 +47,9 @@ export const useTypewriter = (
 
     return () => {
       clearTimeout(delayTimeout);
-      if (typingIntervalRef.current) {
-        clearInterval(typingIntervalRef.current);
-      }
+      clearInterval(typingIntervalRef.current);
     };
-  }, [text, speed, delay, onComplete]);
+  }, [text, speed, delay]);
 
   return displayText;
 };

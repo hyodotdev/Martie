@@ -24,6 +24,7 @@ export type PurchaseLike = {
   isPending?: unknown;
   isSuspendedAndroid?: unknown;
   productId?: unknown;
+  purchaseState?: unknown;
   purchaseToken?: unknown;
   store?: unknown;
   transactionDate?: unknown;
@@ -78,7 +79,8 @@ export const isActiveSubscriptionPurchase = (
   if (
     purchase.isSuspendedAndroid ||
     purchase.isDeferred ||
-    purchase.isPending
+    purchase.isPending ||
+    purchase.purchaseState === 'pending'
   ) {
     return false;
   }

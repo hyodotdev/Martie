@@ -54,6 +54,22 @@ jest.mock('cpk-ui', () => {
   };
 });
 
+// Ends each closing animation when the test says so.
+const mockAnimationEnds: (() => void)[] = [];
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return {
+    __esModule: true,
+    ...actual,
+    default: actual.default,
+    runOnJS: (callback: unknown) => callback,
+    withTiming: (value: number, _config: unknown, onEnd?: () => void) => {
+      if (onEnd) mockAnimationEnds.push(onEnd);
+      return value;
+    },
+  };
+});
+
 jest.mock('expo-image', () => {
   const React = jest.requireActual('react');
   const {View} = jest.requireActual('react-native');
@@ -225,5 +241,25 @@ describe('FirstQuizModal accessibility', () => {
     await unmount();
 
     expect(mockSetVisible).toHaveBeenCalledWith(false);
+  });
+
+  it('opens the daily quiz once when the button is tapped twice', async () => {
+    const {rerender} = await render(<FirstQuizModal />);
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        mockButtonPressHandlers.Next();
+      });
+      await rerender(<FirstQuizModal />);
+    }
+
+    await act(async () => {
+      mockButtonPressHandlers['Try Now']();
+      mockButtonPressHandlers['Try Now']();
+    });
+    await act(async () => {
+      mockAnimationEnds.splice(0).forEach((end) => end());
+    });
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 });

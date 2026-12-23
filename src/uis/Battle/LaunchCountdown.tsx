@@ -229,7 +229,7 @@ export default function LaunchCountdown({
               font-weight: 900;
             `}
           >
-            {t('battle.potLabel', {pot})}
+            {pot === 0 ? t('battle.friendly') : t('battle.potLabel', {pot})}
           </Typography.Body2>
         </Sticker>
 

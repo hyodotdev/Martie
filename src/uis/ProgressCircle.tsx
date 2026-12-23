@@ -29,7 +29,8 @@ const ProgressCircle: React.FC<CircularProgressProps> = ({
 
   const createFilledArcPath = (percentage: number) => {
     'worklet';
-    const angle = (percentage / 100) * 360;
+    // An arc that ends where it starts is not drawn, so stop just short.
+    const angle = Math.min((percentage / 100) * 360, 359.99);
     const x = size / 2;
     const y = size / 2;
 

@@ -1,8 +1,8 @@
 # Android Alternative Billing (test implementation)
 
-Live-app verification of openiap/expo-iap alternative billing on Martie.
-Tracks [issue #141](https://github.com/hyodotdev/Martie/issues/141),
-continues the payment-mode scaffold from PR #101.
+Live-app verification of openiap/expo-iap alternative billing on Martie. The
+work predates the public repository, so its original issue and pull request are
+not linked. Store builds stay on `iap_only`.
 
 ## Payment modes (`EXPO_PUBLIC_PAYMENT_MODE`)
 
@@ -36,15 +36,19 @@ contains only Toss/Naver because Google Play already owns the billing choice.
 
 ## Why Toss first
 
-- Official React Native SDK (`@tosspayments/widget-sdk-react-native`),
-  WebView-based — satisfies Google's embedded-WebView rule for outlink payments.
+- Official payment JS (`js.tosspayments.com/v1/payment`) loaded in a WebView
+  (`app/toss-checkout.tsx`) — satisfies Google's embedded-WebView rule for
+  outlink payments. The React Native widget SDK is no longer used.
 - Test keys work immediately, no contract needed; test approvals never charge.
-- One SDK covers cards + TossPay/KakaoPay/easy-pay methods.
+- The payment window opens straight on Toss Pay; no other method is offered.
 - Alternatives deferred: KakaoPay single-payment (REST, needs contract for live
   test keys), Naver Pay (heavier onboarding), Stripe (not available to
   KR-registered businesses).
 
 ## Setup
+
+The server refuses sandbox Toss and Naver orders unless the deployment sets
+`ALLOW_TEST_BULB_GRANTS=1`. Set it on dev only, never on production.
 
 The September entries below are historical setup evidence. Recheck the exact
 build's environment before testing. On 2026-10-06, EAS `preview` still points
@@ -97,7 +101,7 @@ Convex URL, merchant test key, and absence of the docs sample key.
 ### Play Console enrollment (Korea) — enrolled
 
 Verified 2026-10-06 in **Settings > Alternative billing** for developer
-account `8586579003908337832`: Korea UCB terms and attestations are complete,
+account `<play-developer-account-id>`: Korea UCB terms and attestations are complete,
 monthly invoicing is approved, and Martie (`dev.hyo.martie`) is enrolled for
 Republic of Korea with **User Choice Billing**. The app-management table shows
 one country/region and user-choice billing. The subscription-management field
@@ -126,8 +130,12 @@ EXPO_NO_DOTENV=1 STAGE=preview dotenv -o -e .env.preview -- \
 eas build --profile preview-naver --platform android
 ```
 
-The `preview-alternative` profile has its own update channel
-(`preview-alternative`) so OTA updates from `preview` can't flip its mode.
+Over-the-air updates come from Codemagic Patch, not EAS Update, so the EAS
+`channel` names in `eas.json` select nothing. Every build with a `STAGE` other
+than `production` reads the Patch `Staging` deployment (`app.config.ts`), and an
+update carries the payment mode it was bundled with. Do not publish a `Staging`
+update for a binary version while one of these payment builds is under test: it
+can flip the build's mode.
 
 For the required physical-device Google UCB gates, build an AAB from the
 reviewed commit and upload only that build to Play's internal test track:
@@ -140,22 +148,21 @@ eas submit --profile preview-alternative-play --platform android \
 ```
 
 This profile explicitly uses EAS `preview` variables even though its
-distribution is `store`. It uses the separate `preview-alternative-play`
-update channel, `alternative_billing` mode, a new versionCode, and an
-internal-only submission profile. Confirm dev Convex, Toss merchant test
+distribution is `store`. It uses `alternative_billing` mode, a new versionCode,
+and an internal-only submission profile. Confirm dev Convex, Toss merchant test
 keys, and Naver `development` before payment; the package name alone does
 not establish sandbox safety. Install through the internal-test Play link
 using a configured Korean license tester, and record installer, version,
-SHA, build ID, and track evidence. Do not use production submission scripts.
+SHA, build ID, and track evidence outside this public repository. Do not submit
+it with the `production` profile.
 
 Explicit EAS/shell environment values take precedence over local dotenv
 files. For local stage-specific Expo commands, keep `EXPO_NO_DOTENV=1` so
 Expo does not preload its default `.env` before app config selects the stage.
 
-The expo-iap native upgrade requires a new binary. Version `2.3.2` gives it
-a separate `appVersion` runtime from `2.3.1`; do not publish these new native
-API calls as a `2.3.1` OTA. EAS supplies the selected build profile's update
-channel; app config does not override it with `production`.
+An expo-iap native upgrade requires a new binary. Patch updates target one
+`package.json` version, so bump the version with the upgrade and never publish
+calls to new native APIs to an older binary version.
 
 Release minification must preserve the Google UCB builder method, listener,
 and `UserChoiceDetails` accessors used reflectively by OpenIAP. These keep
@@ -182,32 +189,17 @@ pending purchase callback set after the UCB event; published 3.6.2 has the
 same listener behavior. A process restart clears it, but is not a passing
 retry test. Resolve and retest this before a production rollout.
 
-Latest preview APK (2026-09-26): EAS build `30a21bf3`
-(versionCode 101, `toss_test` mode, Toss test key + dev Convex baked in —
-verified in the APK bundle). Install: open the build page on the device
-(`eas build:view 30a21bf3`) or
-`adb install -r <apk>`. Already installed on R3CW80G1ZCX.
+To test a PG-only mode, build the `preview` (`toss_test`) or `preview-naver`
+(`naver_test`) profile, check it with `eas build:view <build-id>`, then install
+the APK with `adb -s <device-serial> install -r <apk>`. Only one can be
+installed at a time (same package). Keep build IDs and device serials out of
+this file.
 
-Naver preview APK (2026-09-26): EAS build `9d67d070`
-(`preview-naver` profile, `naver_test` mode, Naver sandbox keys + dev
-Convex — verified in the APK bundle). Superseded by the brand-UI builds
-below; install one of those instead.
-
-Brand-UI builds (2026-09-26, all include the official CI/BI sheet +
-banner + order card + Toss currency fix):
-
-- Toss: `016908d1-3bd8-46c5-a300-3c1e01eeb21d` (`preview`, `toss_test`)
-- Naver: `9f51dc0a-1ff5-4e43-8097-615c0e15c8c6` (`preview-naver`,
-  `naver_test`)
-
-Check with `eas build:view <full-uuid>`, then `adb install -r` when
-finished. Only one can be installed at a time (same package).
-
-Manual device test (pending — phone was filming in another session):
+Manual device test:
 
 1. Open Martie (preview icon) > purchase screen.
 2. Confirm the "Payment test mode: Toss Payments test" banner.
-3. Tap a bulb pack > Toss checkout opens > pay with any valid test card.
+3. Tap a bulb pack > Toss checkout opens > approve the Toss Pay test payment.
 4. Confirm bulbs granted and a `toss_test` row in Convex `purchases`
    (dev deployment dashboard > Data > purchases).
 
@@ -217,10 +209,9 @@ Manual device test (pending — phone was filming in another session):
 
 - [ ] Purchase screen shows "Payment test mode: Toss Payments test".
 - [ ] Tapping a bulb pack opens `/toss-checkout` directly.
-- [ ] Widget renders methods + agreement; pay with a test card.
+- [ ] The payment window opens on Toss Pay; approve with a test payment.
 - [ ] Bulbs granted, `purchases` row has `paymentMethod=toss_test`,
       `transactionId=<orderId>`, `currency=KRW`.
-- [ ] Declining agreement blocks payment with a notice.
 - [ ] Cancelling the Toss sheet returns to checkout without a grant.
 
 ### B. alternative_billing (Google-gated)
@@ -280,12 +271,8 @@ Manual device test (pending — phone was filming in another session):
   after Google's native billing-choice flow returns its listener token.
   Both provider rows are visible immediately; there is no second Google
   Play choice in this sheet.
-- PG scope is Toss + Naver Pay only (no other PG integrated). Extra
-  methods inside Toss's widget (cards, Payco, KakaoPay...) are Toss-side
-  UI and can't be filtered in code; after e-payment approval, toggle
-  them in the Toss console (상점관리자 > 결제 UI 설정). Sample keys
-  always show all methods.
-- The PG widgets render payment methods only — the product block
+- PG scope is Toss Pay + Naver Pay only (no other PG or method integrated).
+- The PG windows render the payment step only — the product block
   (icon, name, amount, total) is our `OrderSummaryCard`, mirroring the
   purchase-screen BulbPack artwork.
 
@@ -299,8 +286,7 @@ Manual device test (pending — phone was filming in another session):
   (`NOT_SUPPORTED_API_INDIVIDUAL_KEY`, reproduced in a desktop
   browser). Fix: copy the widget client key from the Toss console
   (developers.tosspayments.com > API 키) into the EAS `preview` env +
-  `.env.preview`, then republish the `preview` OTA channel (no rebuild
-  needed). Separately fixed the same day: amount must be
+  `.env.preview`, then ship a new preview build. Separately fixed the same day: amount must be
   `{currency: 'KRW', value}` (was `{value}` only); widget failures now
   log `alt_billing_toss_widget_failed` and surface `{code}: {message}`
   (the bridge rejects with a plain object, not an Error).
@@ -343,16 +329,17 @@ Manual device test (pending — phone was filming in another session):
   `blessed-chameleon-803`, with a test secret and no Google-report request
   (amount/product validation still applies). Previously verified
   on device: thank-you alert + exact +10 bulbs, repeatable, no
-  double-grant. Requires `convex dev --once` + `.env.preview`
-  pointed at the dev deployment + preview OTA.
+  double-grant. Requires `convex dev --once` and a preview build whose
+  `.env.preview` points at the dev deployment.
 - External checkout now requires sign-in before provider approval. Purchase
   recording and the bulb grant commit together on the server, and repeated
   provider callbacks return the existing result without another grant.
 
 ## Notes / limitations
 
-- expo-iap 5.8.3 pins openiap-google 3.6.3 and openiap-apple 3.6.1.
-  No local Expo IAP patch is required. 5.x migration:
+- These notes were checked with expo-iap 5.8.3 (openiap-google 3.6.3,
+  openiap-apple 3.6.1); the app has since moved to a newer major version
+  (`package.json`), so recheck them before relying on one. 5.x migration:
   request keys `ios:`/`android:` -> `apple:`/`google:`; offer fields ->
   `displayPrice`/`price`/`subscriptionOffers[]`/`offerTokenAndroid`;
   `validateReceipt` -> `verifyPurchase`. UCB uses
@@ -400,7 +387,7 @@ keeps production's `iap_only` configuration. Required preview variables are
 `EXPO_PUBLIC_NAVER_PAY_MODE=development`. Do not fall back to production secrets
 when a preview variable is missing. Google UCB cancellation/retry and Toss/Naver
 approval, grants, and reporting must be checked on the new Play-installed beta.
-Do not publish this native build as an OTA for runtime 2.3.1.
+Do not publish its JavaScript as an over-the-air update for binary 2.3.1.
 
 Expo IAP 5.8.3 includes the Google 3.6.3 fix from OpenIAP #509. Both packages
 are publicly available; this beta uses the published SDK without a Bun patch.

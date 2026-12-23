@@ -55,10 +55,11 @@ names, the same `description` triggers, and the same procedure. Only the short
 | `grow` | One metric-driven growth round for store ranking |
 | `loop-review` | main → branch → review-self → PR → poll → verified merge |
 | `purchase-e2e` | Live sandbox purchases on devices + IAPKit receipt check |
-| `release-update` | EAS build, store submit, Expo OTA rollout |
+| `release-update` | Codemagic store builds, store submission, Codemagic Patch OTA |
 | `render-shorts` | Remotion quiz shorts, thumbnails, upload metadata |
 | `review-pr` | PR review findings and review-comment handling |
 | `review-self` | Self-review loop over the current work until stable |
 | `seed-articles` | Generate and seed KO/EN/JA articles into Convex |
 | `seed-quizzes` | Generate and seed KO/EN/JA quizzes into Convex |
+| `upgrade-game-model` | Full re-audit and fixes with a new AI model, ending in one PR |
 | `update-version` | Version bump and Convex force-update records |

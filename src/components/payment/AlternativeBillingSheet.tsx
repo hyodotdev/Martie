@@ -113,6 +113,7 @@ export default function AlternativeBillingSheet({
               return (
                 <PgRow
                   key={method}
+                  accessibilityRole="button"
                   disabled={!ready}
                   onPress={() => handleSelect(method)}
                   style={({pressed}) => [

@@ -2,6 +2,12 @@ const RESEND_API_ENDPOINT = 'https://api.resend.com/emails';
 
 const isProduction = process.env.ENVIRONMENT === 'production';
 
+type ResendResponse = {
+  id?: string;
+  message?: string;
+  error?: {message?: string};
+};
+
 export interface ResendEmailPayload {
   from: string;
   to: string[];
@@ -40,9 +46,9 @@ export async function sendResendEmail(
     body: JSON.stringify(payload),
   });
 
-  let data: any = null;
+  let data: ResendResponse | null = null;
   try {
-    data = await response.json();
+    data = (await response.json()) as ResendResponse;
   } catch {
     // no-op; some responses may not include JSON body
   }

@@ -136,13 +136,14 @@ export default basicQuizzes;
 
 ### 5단계: seeds.ts 수정 + 시딩
 
-`convex/seeds.ts`에서 import 변경 + 임시 시딩 함수 추가:
+`convex/seeds.ts`에서 import 변경 + 임시 시딩 함수 추가 (공개 `action`이 아니라
+이미 import된 `internalAction`을 사용합니다):
 
 ```typescript
 import quizzesToImport from '../scripts/_seeds/YYYYMMDD_quiz';
 
 // 하단에 임시 추가
-export const importLanguagesFromSeedData = action({
+export const importLanguagesFromSeedData = internalAction({
   args: {},
   handler: async (ctx) => {
     const rawQuizzes = quizzesToImport as RawQuiz[];
@@ -188,33 +189,33 @@ npx convex run seeds:importAllQuizzes
 npx convex run seeds:importLanguagesFromSeedData
 ```
 
-**prod에도 push + 시딩** (.env.prod에서 CONVEX_DEPLOYMENT 값을 사용):
+`importAllQuizzes`는 이미 있는 키를 건너뛰지만, `importLanguagesFromSeedData`는
+중복을 확인하지 않습니다. 배포마다 **한 번만** 실행하세요.
+
+**prod에도 push + 시딩:**
+
+**prod 명령은 메인테이너의 승인을 받은 뒤에만 실행합니다.** `convex deploy`는
+기본으로 프로젝트의 production에 배포하고, `convex run`은 `--prod`가 없으면
+dev에 씁니다. 둘 다 Convex 로그인이 필요합니다. `.env.prod`를 `source`하거나
+거기서 `CONVEX_DEPLOYMENT`를 꺼내 넘기지 않습니다: 배포 키가 들어 있어 명령이
+실패하거나 조용히 dev에 기록됩니다.
 
 ```bash
-# .env.prod의 CONVEX_DEPLOYMENT 값을 확인하여 사용
-source .env.prod 2>/dev/null
-npx convex deploy --typecheck=disable
-npx convex run seeds:importAllQuizzes
-npx convex run seeds:importLanguagesFromSeedData
-```
-
-또는 직접 지정:
-
-```bash
-CONVEX_DEPLOYMENT="$(grep CONVEX_DEPLOYMENT .env.prod | cut -d= -f2)" npx convex deploy --typecheck=disable
-CONVEX_DEPLOYMENT="$(grep CONVEX_DEPLOYMENT .env.prod | cut -d= -f2)" npx convex run seeds:importAllQuizzes
-CONVEX_DEPLOYMENT="$(grep CONVEX_DEPLOYMENT .env.prod | cut -d= -f2)" npx convex run seeds:importLanguagesFromSeedData
+npx convex deploy --dry-run --typecheck=disable < /dev/null   # 배포 없이 확인
+npx convex deploy --yes --typecheck=disable < /dev/null
+npx convex run --prod seeds:importAllQuizzes
+npx convex run --prod seeds:importLanguagesFromSeedData
 ```
 
 ### 6단계: 정리
 
 - seeds.ts에서 임시 함수(importLanguagesFromSeedData) 제거
 - seeds.ts의 import는 새 시드 파일로 유지
-- dev + prod 모두 최종 push:
+- dev + prod 모두 최종 push (prod는 위와 같이 승인 후):
 
 ```bash
 npx convex dev --once --typecheck=disable
-CONVEX_DEPLOYMENT="$(grep CONVEX_DEPLOYMENT .env.prod | cut -d= -f2)" npx convex deploy --typecheck=disable
+npx convex deploy --yes --typecheck=disable < /dev/null
 ```
 
 ### 7단계: 검증

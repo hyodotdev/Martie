@@ -1,6 +1,6 @@
 ---
 name: loop-review
-description: Run Martie's complete change-to-merge loop from the latest origin/main; create a semantic branch, implement and verify the change, stabilize with review-self, commit and open a PR, poll CI every five minutes and fall back to review-self when CodeRabbit is silent, fix and reverify findings, gate device regression, and merge only when the exact head is clean. Use when the user runs `/loop-review` or `$loop-review`, or asks for the recurring review-self then commit --pr then review-pr until clean then merge workflow.
+description: Run Martie's complete change-to-merge loop from the latest origin/main; create a semantic branch, implement and verify the change, stabilize with review-self, commit and open a PR, poll CI every five minutes and fall back to review-self when Gitdog is silent, fix and reverify findings, gate device regression, and merge only when the exact head is clean. Use when the user runs `/loop-review` or `$loop-review`, or asks for the recurring review-self then commit --pr then review-pr until clean then merge workflow.
 ---
 
 # Loop Review
@@ -14,13 +14,13 @@ device-regression gate, and the merge — are specified here.
 
 Read before acting:
 
-- `AGENTS.md` and `CLAUDE.md`
+- `AGENTS.md`
 - `$review-self`, `$commit`, `$review-pr`, `$e2e-test`
 
 An explicit invocation authorizes the in-scope commit, push, PR creation,
 review replies, thread resolution, and merge for this task. It does not
-authorize `$release-update`, store submission, Expo updates, seeding production
-data, or unrelated cleanup.
+authorize `$release-update`, store submission, over-the-air updates, seeding
+production data, or unrelated cleanup.
 
 ## 1. Start From Current Main
 
@@ -43,12 +43,12 @@ Implement the requested scope only. Run the checks the touched paths require:
 
 - `bun lint:all`
 - `bun tsc --noEmit`
-- `bun test`
+- `bun run test` (jest in band; never a bare `bun test`)
 - `npx convex dev --once` when `convex/` changed
 
-The husky `pre-commit` hook runs the first three and `commit-msg` runs
-commitlint, so a commit that skips them still fails. Never use `--no-verify`.
-Do not continue while a required check is known to fail.
+The husky `pre-commit` hook runs the first two and `commit-msg` runs
+commitlint. No hook runs the tests, so run them yourself before pushing. Never
+use `--no-verify`. Do not continue while a required check is known to fail.
 
 ## 3. Stabilize With Review Self
 
@@ -69,18 +69,24 @@ Follow `$commit` with push and PR:
 - Push the semantic branch and open an English PR against `main`.
 - Apply 1–3 existing repository labels; never invent new ones.
 
-`$commit` does not request external reviewers, so this loop does it. CodeRabbit
-is the only configured external reviewer:
+Gitdog (`gitdogai[bot]`) is the only external reviewer. It reviews a pull
+request once by itself, when it is opened or marked ready for review, usually
+within a few minutes. It does not review later pushes until someone asks in a
+pull request comment:
 
 ```bash
-gh pr comment <pr> --body "@coderabbitai review"
+gh pr comment <pr> --body "@gitdogai review"   # commits since its last review
 ```
 
-Never block on the response. Post the request, then run the exact-head
-`$review-self` fallback in the same round so the head has review coverage
-immediately. CodeRabbit is frequently silent on this repository, and waiting on
-it stalls the loop for nothing. If it does report later on that same head,
-handle its findings as a new round.
+Its review names the commit it covers. "No issues found in <sha>" comes as an
+approval; "N potential issues in <sha>" comes as a comment review with one
+inline thread per finding. Match that SHA against the PR head: a review of an
+older commit covers nothing pushed after it.
+
+Do not block on it. When the current head still has no Gitdog review after two
+polling rounds, or Gitdog comments that it could not review, run the exact-head
+`$review-self` fallback for coverage. If Gitdog reports later on that same
+head, handle its findings as a new round.
 
 When the pushed head is identical to the diff step 3 already stabilized, record
 that coverage against the head SHA instead of repeating the round. Any later
@@ -106,18 +112,18 @@ Each round:
    comment with the plain commit hash, and resolve only the threads you replied
    to with a fix.
 3. Rerun the checks the batch affects plus everything previously failing.
-4. After a head change, redo step 4 for the new SHA — re-request CodeRabbit and
-   re-establish head coverage, since the push invalidated the previous round.
+4. After a head change, comment `@gitdogai review` once and re-establish head
+   coverage for the new SHA, since the push invalidated the previous round.
    Never substitute a different review bot for one that is unavailable.
 5. Keep polling while CI is pending or a reviewer has reported findings you
-   have not handled. A missing CodeRabbit response never holds the loop open.
+   have not handled. A missing Gitdog review never holds the loop open.
    Do not rerun expensive unchanged local checks on a no-op poll, and never
    retrigger a review bot on a no-op.
 
 Clean means all of these hold for the same head SHA:
 
 - zero unresolved actionable review threads;
-- the head has review coverage — either CodeRabbit reported on it with nothing
+- the head has review coverage — either Gitdog reviewed that SHA with nothing
   actionable left, or the exact-head `$review-self` fallback ran clean;
 - every required CI check is terminal and successful;
 - the PR is mergeable and carries every required update from `main`;
@@ -159,9 +165,8 @@ head.
 After merge:
 
 1. Confirm the PR state is `MERGED` and record the merge commit.
-2. Delete the `@coderabbitai review` trigger comments this loop posted and any
-   CodeRabbit terminal "review skipped/unavailable" notices. Never delete human
-   comments, inline replies, or substantive review feedback.
+2. Delete the `@gitdogai review` trigger comments this loop posted. Never delete
+   human comments, inline replies, or review feedback.
 3. Switch to `main` and fast-forward from `origin/main` when that cannot disturb
    other work.
 4. Report the PR, merge commit, final checks, review coverage, and anything

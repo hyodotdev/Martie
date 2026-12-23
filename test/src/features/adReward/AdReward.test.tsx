@@ -11,12 +11,17 @@ import {initializeMobileAds} from '../../../../src/utils/mobileAdsConfig';
 const mockClaimRecharge = jest
   .fn()
   .mockResolvedValue({granted: 2, pending: false});
+let mockBulbCount = 3;
+const mockToast = jest.fn();
 const mockSetIsRewarded = jest.fn();
 const mockRouter = {back: jest.fn(), canGoBack: () => true, replace: jest.fn()};
 const mockAudioPlayer = {
   play: jest.fn(),
   seekTo: jest.fn().mockResolvedValue(undefined),
 };
+jest.mock('@backpackapp-io/react-native-toast', () => ({
+  toast: (text: string) => mockToast(text),
+}));
 jest.mock('expo-router', () => ({useRouter: () => mockRouter}));
 jest.mock('react-native-mmkv', () => ({
   useMMKVBoolean: () => [undefined, mockSetIsRewarded],
@@ -24,7 +29,10 @@ jest.mock('react-native-mmkv', () => ({
 jest.mock('expo-audio', () => ({useAudioPlayer: () => mockAudioPlayer}));
 jest.mock('../../../../src/sounds', () => ({AUDIO_RECHARGE_BULB: 1}));
 jest.mock('../../../../src/hooks/useBulbManager', () => ({
-  useBulbManager: () => ({claimRecharge: mockClaimRecharge}),
+  useBulbManager: () => ({
+    bulbCount: mockBulbCount,
+    claimRecharge: mockClaimRecharge,
+  }),
 }));
 jest.mock('convex/react', () => ({
   useQuery: () => ({_id: 'user-a'}),
@@ -77,6 +85,19 @@ describe('LevelPlay rewarded lifecycle', () => {
     expect(initializeMobileAds).not.toHaveBeenCalled();
     expect(LevelPlayRewardedAd).not.toHaveBeenCalled();
     expect(mockClaimRecharge).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [3, 'common.rechargeLimit'],
+    [9999, 'common.maxBulbReached'],
+  ])('says why nothing was added with %p bulbs', async (bulbs, message) => {
+    mockBulbCount = bulbs;
+    mockClaimRecharge.mockResolvedValueOnce({granted: 0, pending: false});
+    useAdConsentStore.setState({canRequestAds: false});
+    await render(<AdReward />);
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(message));
+    expect(mockSetIsRewarded).not.toHaveBeenCalled();
+    mockBulbCount = 3;
   });
 
   it('preserves fallback recharge when consent prevents an ad', async () => {

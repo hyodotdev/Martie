@@ -115,7 +115,7 @@ describe('useFirstQuizModalTrigger', () => {
 
     expect(mockUseQuery).toHaveBeenLastCalledWith(
       'dailyChallenge.queries.getToday',
-      {language: 'en'},
+      {language: 'en', followDay: true},
     );
 
     await act(() => {

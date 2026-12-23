@@ -6,7 +6,7 @@
  *
  * Sources:
  * - Naver Pay signature/badge: developers.pay.naver.com official logo pack
- *   (`npayLogos.zip`), also vendored under assets/payments/.
+ *   (`npayLogos.zip`).
  * - Google Play icon: "Google Play 2022 icon" (Wikimedia Commons),
  *   `style="fill:..."` rewritten as `fill="..."` for react-native-svg.
  *   Geometry and colors are unchanged.

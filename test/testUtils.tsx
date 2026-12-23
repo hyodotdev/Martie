@@ -1,27 +1,19 @@
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import type * as Device from 'expo-device';
 
 import RootProvider from '../src/providers';
 
 type AppThemeType = 'light' | 'dark';
 
-type MockContext = {
-  themeType?: AppThemeType;
-  deviceType?: Device.DeviceType;
-};
-
 export const createTestElement = (
   child: JSX.Element,
-  mockContext?: MockContext,
   themeType?: AppThemeType,
 ): JSX.Element => (
   <RootProvider initialThemeType={themeType}>{child}</RootProvider>
 );
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const createTestProps = (
   obj?: Record<string, unknown>,
-): Record<string, unknown> | unknown | any => ({
+): Record<string, unknown> => ({
   navigation: {
     navigate: jest.fn(),
     goBack: jest.fn(),

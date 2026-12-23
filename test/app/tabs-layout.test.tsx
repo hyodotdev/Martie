@@ -2,7 +2,10 @@ import React from 'react';
 import {render} from '@testing-library/react-native';
 import {View} from 'react-native';
 
-const mockTabsScreen = jest.fn((_props: {name: string}) => null);
+const mockTabsScreen = jest.fn(
+  (_props: {name: string; options: {tabBarAccessibilityLabel?: string}}) =>
+    null,
+);
 const mockTabs = Object.assign(
   jest.fn(({children}: {children: React.ReactNode}) => (
     <View accessibilityLabel="tab navigator">{children}</View>
@@ -104,6 +107,10 @@ jest.mock('../../src/hooks/useLocale', () => ({
   }),
 }));
 
+jest.mock('../../src/STRINGS', () => ({
+  t: (key: string) => key,
+}));
+
 describe('TabLayout router compatibility', () => {
   beforeEach(() => {
     mockTabs.mockClear();
@@ -134,5 +141,27 @@ describe('TabLayout router compatibility', () => {
       'articles',
       'my',
     ]);
+  });
+
+  it('names every icon-only tab for screen readers', async () => {
+    const TabLayout = jest.requireActual<{
+      default: React.ComponentType;
+    }>('../../app/(tabs)/_layout').default;
+    await render(<TabLayout />);
+
+    expect(
+      mockTabsScreen.mock.calls.map(
+        ([props]) => props.options.tabBarAccessibilityLabel,
+      ),
+    ).toEqual(['home.title', 'discover.title', 'battle.me']);
+  });
+
+  it('identifies the user to analytics by id only', async () => {
+    const TabLayout = jest.requireActual<{
+      default: React.ComponentType;
+    }>('../../app/(tabs)/_layout').default;
+    await render(<TabLayout />);
+
+    expect(mockSetUser.mock.calls).toEqual([['user-id']]);
   });
 });

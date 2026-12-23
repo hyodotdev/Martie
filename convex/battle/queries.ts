@@ -213,6 +213,8 @@ export const getRoom = query({
       endReason: battle.endReason ?? null,
       forfeitedBy: battle.forfeitedBy ?? null,
       rematchCode: rematch?.status === 'waiting' ? rematch.code : null,
+      // Lets the result screen notice that whoever opened it has left.
+      rematchHostSeenAt: rematch?.hostSeenAt ?? null,
       round: await roundView(ctx, battle, language),
     };
   },

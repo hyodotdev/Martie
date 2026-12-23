@@ -6,7 +6,6 @@
 import type {GlobalWithFetchMock} from 'jest-fetch-mock';
 
 const customGlobal: GlobalWithFetchMock = global as GlobalWithFetchMock &
-  // eslint-disable-next-line no-undef
   typeof globalThis;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

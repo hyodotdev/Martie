@@ -10,12 +10,13 @@ import {api} from '../convex/_generated/api';
 import {toast} from '@backpackapp-io/react-native-toast';
 import {t} from '../src/STRINGS';
 import {logEvent} from '../src/utils/analytics';
+import {logError} from '../src/utils/error';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {useAsync} from '../src/hooks/useAsync';
 
 export default function EnterReferralCode(): JSX.Element {
   const {theme} = useCPK();
-  const {back} = useRouter();
+  const {back, canGoBack, replace} = useRouter();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const applyReferral = useMutation(api.referral.mutations.applyReferral);
@@ -32,7 +33,8 @@ export default function EnterReferralCode(): JSX.Element {
       if (result.success) {
         toast.success(t('referral.reward', {count: 5}));
         logEvent('referral_applied');
-        back();
+        if (canGoBack()) back();
+        else replace('/(tabs)');
       } else if (result.error === 'already_referred') {
         setError(t('referral.alreadyReferred'));
       } else if (result.error === 'self_referral') {
@@ -40,8 +42,10 @@ export default function EnterReferralCode(): JSX.Element {
       } else {
         setError(t('referral.invalidCode'));
       }
-    } catch {
-      setError(t('referral.invalidCode'));
+    } catch (err) {
+      // A bad code comes back as a result; a throw says nothing about it.
+      logError(err, 'enter-referral-code');
+      setError(t('error.message'));
     }
   });
 
@@ -100,9 +104,9 @@ export default function EnterReferralCode(): JSX.Element {
                     min-height: 64px;
                     border-radius: 18px;
                     border-width: 2px;
-                    border-color: ${error
-                      ? theme.role.danger
-                      : theme.role.border};
+                    border-color: ${
+                      error ? theme.role.danger : theme.role.border
+                    };
                     background-color: ${theme.bg.paper};
                     padding-left: 18px;
                     padding-right: 18px;

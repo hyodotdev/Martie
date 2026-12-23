@@ -134,7 +134,6 @@ let analyticsCommonParams: AnalyticsParams = getBaseAnalyticsCommonParams();
 
 function handleAnalyticsError(label: string, error: unknown) {
   if (__DEV__) {
-    // eslint-disable-next-line no-console
     console.warn(`Failed to ${label}:`, error);
   }
 }
@@ -146,25 +145,22 @@ function normalizeAnalyticsParams(params?: AnalyticsParams): AnalyticsParams {
   };
 }
 
-export const setUser = (user: {
-  id: string;
-  email: string;
-  displayName: string;
-}) => {
-  if (analytics) {
-    setUserId(analytics, user.id);
-    firebaseSetUserProperties(analytics, {
-      email: user.email,
-      displayName: user.displayName,
-    });
-  }
-};
-
-export const setUserProperties = (
-  properties: Record<string, string | null>,
-) => {
+export const setUser = (userId: string) => {
   if (!analytics) return;
-  firebaseSetUserProperties(analytics, properties);
+
+  try {
+    setUserId(analytics, userId);
+    // Personal data must not reach Google Analytics. Older versions sent
+    // these two and Firebase keeps a property until it is cleared.
+    void firebaseSetUserProperties(analytics, {
+      email: null,
+      displayName: null,
+    }).catch((error) =>
+      handleAnalyticsError('clear Firebase personal data', error),
+    );
+  } catch (error) {
+    handleAnalyticsError('set Firebase user', error);
+  }
 };
 
 type UserAnalyticsProps = {

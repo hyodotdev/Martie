@@ -54,6 +54,27 @@ export function saveDailyCompletionSummary(
   );
 }
 
+/** The summary belongs to whoever is signed in, so signing out drops it. */
+export function clearDailyCompletionSummary(): void {
+  storage.delete(Storage.LastDailyCompletionSummary);
+}
+
+/** Wrong answers of the daily quiz finished today, or null if there is none. */
+export function getTodayDailyWrongCount(): number | null {
+  const raw = storage.getString(Storage.LastDailyCompletionSummary);
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidSummary(parsed) || parsed.date !== dateKey(new Date())) {
+      return null;
+    }
+    return parsed.wrongCount;
+  } catch {
+    return null;
+  }
+}
+
 export function getDailyReturnPrompt(
   raw = storage.getString(Storage.LastDailyCompletionSummary),
   now = new Date(),

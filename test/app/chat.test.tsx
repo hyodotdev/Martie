@@ -1,4 +1,4 @@
-import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import React from 'react';
 import type {ReactNode} from 'react';
 import {Linking} from 'react-native';
@@ -8,6 +8,7 @@ import {logError} from '../../src/utils/error';
 
 const mockUseModelStatus = jest.fn();
 const mockSearchParams: {question?: string} = {};
+const mockAskAi = jest.fn();
 
 jest.mock('kstyled', () => {
   const React = jest.requireActual('react');
@@ -90,7 +91,8 @@ jest.mock('@shopify/flash-list', () => {
   const {View} = jest.requireActual('react-native');
 
   return {
-    FlashList: () => React.createElement(View, {testID: 'chat-list'}),
+    FlashList: ({data}: {data: unknown[]}) =>
+      React.createElement(View, {data, testID: 'chat-list'}),
   };
 });
 
@@ -99,6 +101,10 @@ jest.mock('expo-router', () => ({
     Screen: () => null,
   },
   useLocalSearchParams: () => mockSearchParams,
+}));
+
+jest.mock('expo-ondevice-ai', () => ({
+  chat: (...args: unknown[]) => mockAskAi(...args),
 }));
 
 jest.mock('expo-haptics', () => ({
@@ -143,8 +149,8 @@ jest.mock('../../src/uis/ChatInput', () => {
   const React = jest.requireActual('react');
   const {View} = jest.requireActual('react-native');
 
-  return function ChatInput() {
-    return React.createElement(View, {testID: 'chat-input'});
+  return function ChatInput(props: object) {
+    return React.createElement(View, {...props, testID: 'chat-input'});
   };
 });
 
@@ -290,5 +296,24 @@ describe('Chat fallback accessibility', () => {
     await fireEvent.press(downloadButton);
 
     expect(downloadModel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Chat messages', () => {
+  it('keeps a question whose answer failed and says so', async () => {
+    mockSearchParams.question = undefined;
+    setModelStatus({isReady: true});
+    mockAskAi.mockRejectedValue(new Error('model crashed'));
+    const {getByTestId} = await render(<Chat />);
+
+    await act(() => getByTestId('chat-input').props.setMessage('Why is it so?'));
+    await act(() => getByTestId('chat-input').props.createChatMessage());
+
+    expect(getByTestId('chat-list').props.data).toEqual([
+      expect.objectContaining({
+        message: 'Why is it so?',
+        reply: 'chat.processingError',
+      }),
+    ]);
   });
 });

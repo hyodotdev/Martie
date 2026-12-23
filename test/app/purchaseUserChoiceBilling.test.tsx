@@ -278,6 +278,23 @@ it.each([
   },
 );
 
+it('links to no other store on Horizon', async () => {
+  act(() => renderer.unmount());
+  mockIapStore = 'horizon';
+  Object.defineProperty(Platform, 'OS', {value: 'android'});
+  await act(async () => {
+    renderer = create(<PurchaseWrapper />);
+  });
+  mockIapStore = 'google';
+
+  expect(
+    renderer.root.findAllByProps({testID: 'purchase-web-notice'}).length,
+  ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findAllByProps({accessibilityRole: 'link'}),
+  ).toHaveLength(0);
+});
+
 it.each([true, false])(
   'shows the app-only notice on web instead of the store (signed in: %s)',
   async (signedIn) => {

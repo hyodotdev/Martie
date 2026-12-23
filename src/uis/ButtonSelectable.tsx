@@ -25,7 +25,12 @@ export default function ButtonSelectable({
   const {theme} = useCPK();
 
   return (
-    <Container style={style} onPress={() => onSelect?.(!selected)}>
+    <Container
+      accessibilityRole="button"
+      accessibilityState={{selected}}
+      style={style}
+      onPress={() => onSelect?.(!selected)}
+    >
       <ButtonContainer
         style={css`
           ${selected

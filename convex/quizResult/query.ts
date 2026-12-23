@@ -176,84 +176,26 @@ export const getResultsStatsByCategory = query({
       return null;
     }
 
-    // Get all results for the user
-    const results = await ctx.db
-      .query('quizResults')
-      .withIndex('by_user_and_date', (q) => q.eq('userId', userId))
+    // Running totals per category, kept by every answer that is saved.
+    const totals = await ctx.db
+      .query('rankCategories')
+      .withIndex('by_user_and_category', (q) => q.eq('userId', userId))
       .collect();
 
-    if (results.length === 0) {
-      return [];
-    }
-
-    // Get all quizzes that the user has attempted
-    const quizIds = [...new Set(results.map((r) => r.quizId))];
-
-    // Get quiz data for each quiz ID
-    const quizzes = await Promise.all(quizIds.map((id) => ctx.db.get(id)));
-
-    // Filter out any undefined quizzes (in case some were deleted)
-    const validQuizzes = quizzes.filter((q) => q !== null);
-
-    // Get category IDs
-    const categoryIds = [
-      ...new Set(validQuizzes.map((q) => q?.categoryId).filter(Boolean)),
-    ];
-
-    // Get category data for each category ID
-    const categories = await Promise.all(
-      categoryIds.map((id) => ctx.db.get(id!)),
-    );
-
-    // Create a map from quizId to categoryId
-    const quizIdToCategoryId = new Map();
-    validQuizzes.forEach((quiz) => {
-      if (quiz) {
-        quizIdToCategoryId.set(quiz._id, quiz.categoryId);
-      }
-    });
-
-    // Group results by category
-    const resultsByCategory = new Map();
-
-    for (const result of results) {
-      const categoryId = quizIdToCategoryId.get(result.quizId);
-      if (!categoryId) continue;
-
-      if (!resultsByCategory.has(categoryId)) {
-        resultsByCategory.set(categoryId, {
-          total: 0,
-          correct: 0,
-        });
-      }
-
-      const categoryStats = resultsByCategory.get(categoryId);
-      categoryStats.total++;
-      if (result.isCorrect) {
-        categoryStats.correct++;
-      }
-    }
-
-    // Format the final statistics
-    return categories
-      .map((category) => {
-        if (!category) return null;
-
-        const stats = resultsByCategory.get(category._id) || {
-          total: 0,
-          correct: 0,
-        };
-        const winRate =
-          stats.total > 0 ? (stats.correct / stats.total) * 100 : 0;
-
+    const stats = await Promise.all(
+      totals.map(async (total) => {
+        const category = await ctx.db.get(total.categoryId);
+        if (!category || total.totalAttempts === 0) return null;
+        const winRate = (total.correctAnswers / total.totalAttempts) * 100;
         return {
           categoryId: category._id,
           categoryName: category.name,
-          totalAttempts: stats.total,
-          correctAttempts: stats.correct,
+          totalAttempts: total.totalAttempts,
+          correctAttempts: total.correctAnswers,
           winRate: Math.round(winRate * 10) / 10, // Round to 1 decimal place
         };
-      })
-      .filter(Boolean);
+      }),
+    );
+    return stats.filter((entry) => entry !== null);
   },
 });

@@ -15,7 +15,8 @@ Use `references/workflow.md` as the detailed branch, commit, push, and PR checkl
 4. Run appropriate checks before committing:
    - `bun lint:all`
    - `bun tsc --noEmit`
-   - `bun test`
+   - `bun run test` (jest, always in band; a bare `bun test` starts Bun's own
+     runner)
 5. Stage only the intended files unless the user explicitly asks for all changes.
 6. Do not add agent attribution or generated-by footers.
 7. The repository is public: keep build ids, console links, account and app

@@ -14,6 +14,7 @@ import ButtonMartie from '../src/uis/ButtonMartie';
 import {APP_STORE_URLS} from '../src/utils/constants';
 import {t} from '../src/STRINGS';
 import {logEvent} from '../src/utils/analytics';
+import {logError} from '../src/utils/error';
 
 function withSource(url: string, source: string): string {
   try {
@@ -37,7 +38,9 @@ export default function MartieLanding(): JSX.Element {
   const openStore = (platform: 'ios' | 'android') => {
     const url = withSource(APP_STORE_URLS[platform], 'share_landing');
     logEvent('share_landing_store_opened', {platform});
-    void Linking.openURL(url);
+    Linking.openURL(url).catch((error: unknown) =>
+      logError(error, 'martie-open-store'),
+    );
   };
 
   return (

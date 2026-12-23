@@ -17,7 +17,7 @@ import {usePathname, useRouter} from 'expo-router';
 import {ImpactFeedbackStyle} from 'expo-haptics';
 import {useWindowDimensions} from 'react-native';
 import ButtonMartie from '../uis/ButtonMartie';
-import {canShowFirstQuizModalOnPath} from '../utils/firstQuizModal';
+import {isHomePath} from '../utils/homePath';
 
 // Cap modal height at ~58% of the viewport so the layout still works on
 // short devices and with large accessibility text scaling.
@@ -39,9 +39,10 @@ function FirstQuizModal(): JSX.Element | null {
   const backdropOpacity = useSharedValue(0);
   const {push} = useRouter();
   const pathname = usePathname();
-  const canShowOnPath = canShowFirstQuizModalOnPath(pathname);
+  const canShowOnPath = isHomePath(pathname);
   const [slideIndex, setSlideIndex] = useState(0);
   const modalHeightRef = useRef(modalHeight);
+  const isClosingRef = useRef(false);
 
   const modalStyle = useAnimatedStyle(() => ({
     transform: [{translateY: translateY.value}],
@@ -57,6 +58,7 @@ function FirstQuizModal(): JSX.Element | null {
 
   useEffect(() => {
     if (!visible) {
+      isClosingRef.current = false;
       setSlideIndex(0);
     }
   }, [visible]);
@@ -100,6 +102,10 @@ function FirstQuizModal(): JSX.Element | null {
   // callbacks on the UI thread — no setTimeout race conditions.
   const hideAndAfter = useCallback(
     (after?: () => void) => {
+      // A second tap while the sheet slides away must not navigate again.
+      if (isClosingRef.current) return;
+      isClosingRef.current = true;
+
       backdropOpacity.value = withTiming(0, {
         duration: HIDE_DURATION,
         easing: Easing.in(Easing.cubic),

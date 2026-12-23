@@ -1,19 +1,28 @@
-import {Alert, Linking, Platform} from 'react-native';
+import {Alert, Linking} from 'react-native';
 import {storage, Storage} from '../../../src/utils/storage';
 import {requestAppReviewIfEligible} from '../../../src/utils/appReview';
 import {logEvent} from '../../../src/utils/analytics';
+
+let mockPlatform = 'ios';
 
 jest.mock('react-native', () => ({
   Alert: {
     alert: jest.fn(),
   },
   Linking: {
-    openURL: jest.fn(),
+    canOpenURL: jest.fn(() => Promise.resolve(true)),
+    openURL: jest.fn(() => Promise.resolve()),
   },
   Platform: {
-    OS: 'ios',
-    select: jest.fn((options) => options.ios),
+    get OS() {
+      return mockPlatform;
+    },
   },
+}));
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {expoConfig: {extra: {iapStore: 'amazon'}}},
 }));
 
 jest.mock('../../../src/STRINGS', () => ({
@@ -35,13 +44,6 @@ jest.mock('../../../src/utils/storage', () => ({
   },
 }));
 
-jest.mock('../../../src/utils/constants', () => ({
-  APP_STORE_URLS: {
-    ios: 'https://apps.apple.com/app/id6740057833',
-    android: 'https://play.google.com/store/apps/details?id=dev.hyo.martie',
-  },
-}));
-
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function setStorageRead(values: Record<string, unknown>) {
@@ -56,10 +58,11 @@ describe('requestAppReviewIfEligible', () => {
     jest.clearAllMocks();
     jest.spyOn(Date, 'now').mockReturnValue(1700000000000);
     setStorageRead({});
+    mockPlatform = 'ios';
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    jest.spyOn(Date, 'now').mockRestore();
   });
 
   it('shows the prompt, records ask state, and opens the store on accept', () => {
@@ -113,17 +116,16 @@ describe('requestAppReviewIfEligible', () => {
     expect(storage.set).not.toHaveBeenCalled();
   });
 
-  it('uses the platform store URL selected by React Native', () => {
-    (Platform.select as jest.Mock).mockImplementationOnce(
-      (options) => options.android,
-    );
+  it('sends a Fire OS build to the Amazon Appstore', async () => {
+    mockPlatform = 'android';
 
     requestAppReviewIfEligible('streak_milestone');
     const buttons = (Alert.alert as jest.Mock).mock.calls[0][2];
-    buttons[1].onPress();
+    await buttons[1].onPress();
+    await new Promise((resolve) => setImmediate(resolve));
 
-    expect(Linking.openURL).toHaveBeenCalledWith(
-      'https://play.google.com/store/apps/details?id=dev.hyo.martie',
-    );
+    expect((Linking.openURL as jest.Mock).mock.calls).toEqual([
+      ['amzn://apps/android?p=dev.hyo.martie'],
+    ]);
   });
 });

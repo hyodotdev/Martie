@@ -4,9 +4,8 @@
  * My 페이지 메인 컴포넌트
  */
 import React, {useCallback, useEffect, useState} from 'react';
-import {Stack, Redirect} from 'expo-router';
+import {Stack, Redirect, useRouter} from 'expo-router';
 import {useCPK} from 'cpk-ui';
-import {useRouter} from 'expo-router';
 import {styled} from 'kstyled';
 import * as Linking from 'expo-linking';
 import * as SystemUI from 'expo-system-ui';
@@ -20,13 +19,12 @@ import {t} from '../../src/STRINGS';
 import TabMyMobile from '../_Tabs/TabMy/TabMyMobile';
 import TabMyTablet from '../_Tabs/TabMy/TabMyTablet';
 import CustomHeader from '../_Tabs/components/MyCustomHeader';
-import {useConvexAuth} from 'convex/react';
+import {useConvexAuth, useMutation, useQuery} from 'convex/react';
 import {useActionSheet} from '@expo/react-native-action-sheet';
 import {useLocale} from '../../src/hooks/useLocale';
 import {useUserStore} from '../../src/stores/userStore';
 import {useAdConsentStore} from '../../src/stores/adConsentStore';
-import {Share} from 'react-native';
-import {useQuery, useMutation} from 'convex/react';
+import {AppState, Share} from 'react-native';
 import {api} from '../../convex/_generated/api';
 import {MARTIE_INVITE_URL_BASE} from '../../src/utils/constants';
 
@@ -82,13 +80,25 @@ export default function My(): JSX.Element {
     (state) => state.showPrivacyOptions,
   );
 
-  const checkNotificationPermission = async (): Promise<void> => {
-    const {status} = await Notifications.getPermissionsAsync();
-    setHasNotificationPermission(status === 'granted');
-  };
+  const checkNotificationPermission = useCallback(async (): Promise<void> => {
+    try {
+      const {status} = await Notifications.getPermissionsAsync();
+      setHasNotificationPermission(status === 'granted');
+    } catch (error) {
+      logError(error, 'check-notification-permission');
+    }
+  }, []);
+
+  // The toggle opens the system settings, so look again on the way back.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkNotificationPermission();
+    });
+    return () => subscription.remove();
+  }, [checkNotificationPermission]);
 
   useEffect(() => {
-    checkNotificationPermission();
+    void checkNotificationPermission();
     checkPremium().catch((error) =>
       console.warn('Failed to refresh premium status:', error),
     );
@@ -98,7 +108,7 @@ export default function My(): JSX.Element {
         screen_name: '(tabs)/my',
         screen_class: isTablet ? 'TabMyTablet' : 'TabMyMobile',
       });
-  }, [checkPremium, isTablet]);
+  }, [checkNotificationPermission, checkPremium, isTablet]);
 
   const toggleTheme = useCallback(() => {
     const newThemeType = isDarkMode ? 'light' : 'dark';

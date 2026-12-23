@@ -52,8 +52,15 @@ const profile = {
 let ctx: MutationContext;
 let purchaseResult: unknown;
 
+const originalFlag = process.env.ALLOW_TEST_BULB_GRANTS;
+afterAll(() => {
+  if (originalFlag === undefined) delete process.env.ALLOW_TEST_BULB_GRANTS;
+  else process.env.ALLOW_TEST_BULB_GRANTS = originalFlag;
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  process.env.ALLOW_TEST_BULB_GRANTS = '1';
   jest.mocked(getAuthUserId).mockResolvedValue('user-1' as never);
   purchaseResult = null;
   ctx = {
@@ -90,6 +97,16 @@ it('records the order and grants bulbs in the same mutation', async () => {
     profile._id,
     expect.objectContaining({bulbCount: 15}),
   );
+});
+
+it('turns sandbox payments into bulbs only where test grants are allowed', async () => {
+  delete process.env.ALLOW_TEST_BULB_GRANTS;
+  await expect(finalize(ctx, args)).rejects.toThrow('Sandbox payments');
+  expect(ctx.db.insert).not.toHaveBeenCalled();
+  expect(ctx.db.patch).not.toHaveBeenCalled();
+  await expect(
+    finalize(ctx, {...args, isSandbox: false}),
+  ).resolves.toMatchObject({bulbsGranted: 10});
 });
 
 it('does not grant bulbs twice for the same transaction', async () => {

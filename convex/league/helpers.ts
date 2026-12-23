@@ -82,12 +82,12 @@ export async function settleGroup(
   ctx: MutationCtx,
   groupId: string,
   weekStart: string,
+  currentWeek = getWeekStart(),
+  findSeat = createSeatFinder(ctx, currentWeek),
 ): Promise<void> {
-  const currentWeek = getWeekStart();
   if (weekStart >= currentWeek) return;
 
   const {members, deleted} = await getGroupMembers(ctx, groupId, weekStart);
-  const findSeat = createSeatFinder(ctx, currentWeek);
   const standings = rankGroup(members, groupId, 1);
   for (const standing of standings) {
     if (!standing.member) continue;

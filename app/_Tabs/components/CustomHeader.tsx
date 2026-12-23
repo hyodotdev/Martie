@@ -21,19 +21,20 @@ import {
 } from '../../../src/utils/constants';
 import ButtonMartie from '../../../src/uis/ButtonMartie';
 import {useBulbManager} from '../../../src/hooks/useBulbManager';
+import {useUserStore} from '../../../src/stores/userStore';
 
 export default function CustomHeader(): JSX.Element {
   const {top} = useSafeAreaInsets();
   const {navigate} = useRouter();
   const {theme, alertDialog} = useCPK();
   const {bulbCount, isLoading: isBulbLoading} = useBulbManager();
+  const isPremium = useUserStore((state) => state.isPremium);
   const [isRewarded, setIsRewarded] = useMMKVBoolean(Storage.IsRewarded);
   const bulbButtonAccessibilityLabel = [
     t('home.chargeBulb'),
     `${bulbCount || 0} ${t('purchase.bulbs')}`,
   ].join(', ');
 
-  // Replace useAppState with useFocusEffect
   useFocusEffect(
     useCallback(() => {
       if (isRewarded) {
@@ -57,6 +58,11 @@ export default function CustomHeader(): JSX.Element {
   );
 
   const handleBulbPress = useCallback(() => {
+    // Nothing to recharge, and premium promises no ads.
+    if (isPremium) {
+      toast(t('purchase.unlimitedBulbs'));
+      return;
+    }
     const showRewardAd = async () => {
       alertDialog.close();
       navigate('/ad-rewarded');
@@ -87,7 +93,7 @@ export default function CustomHeader(): JSX.Element {
         />,
       ],
     });
-  }, [alertDialog, navigate]);
+  }, [alertDialog, isPremium, navigate]);
 
   return (
     <View

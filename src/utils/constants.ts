@@ -1,17 +1,6 @@
-export const AsyncStorageKey = {
-  Token: 'token',
-  DarkMode: 'dark-mode',
-};
-
 export const delayPressIn = 200;
-export const WEB_URL = 'https://hyochan.dev';
 export const QUIZ_TIME_IN_SECONDS = 15;
 export const QUIZ_PASSED_SCORE = 70;
-
-export const EMAIL_ADDRESS =
-  process.env.NODE_ENV !== 'production'
-    ? 'onboarding@resend.dev'
-    : 'martie@hyo.dev';
 
 export const BUBBLE_MESSAGE_CYCLE_INTERVAL = 50000; // 50초
 export const MIN_DISPLAY_NAME_LENGTH = 2;

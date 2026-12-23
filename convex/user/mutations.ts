@@ -1,3 +1,4 @@
+import {components} from '../_generated/api';
 import {mutation} from '../_generated/server';
 import type {MutationCtx} from '../_generated/server';
 import {ConvexError, v} from 'convex/values';
@@ -30,7 +31,7 @@ async function generateUniqueNickname(ctx: MutationCtx): Promise<string> {
     const nickname = 'User_' + uuidv4().split('-')[0];
     const existingProfile = await ctx.db
       .query('userProfiles')
-      .filter((q) => q.eq(q.field('displayName'), nickname))
+      .withIndex('by_displayName', (q) => q.eq('displayName', nickname))
       .first();
     if (!existingProfile) {
       return nickname;
@@ -60,7 +61,7 @@ async function ensureUserProfileWithMeta(
 ): Promise<{profile: Doc<'userProfiles'>; isNew: boolean}> {
   const existingByUser = await ctx.db
     .query('userProfiles')
-    .withIndex('by_user', (q: any) => q.eq('userId', userId))
+    .withIndex('by_user', (q) => q.eq('userId', userId))
     .first();
 
   if (existingByUser) {
@@ -79,13 +80,13 @@ async function ensureUserProfileWithMeta(
 
   let existingByEmail = await ctx.db
     .query('userProfiles')
-    .withIndex('by_email', (q: any) => q.eq('email', email))
+    .withIndex('by_email', (q) => q.eq('email', email))
     .first();
 
   if (!existingByEmail && rawEmail !== email) {
     existingByEmail = await ctx.db
       .query('userProfiles')
-      .withIndex('by_email', (q: any) => q.eq('email', rawEmail))
+      .withIndex('by_email', (q) => q.eq('email', rawEmail))
       .first();
   }
 
@@ -121,6 +122,10 @@ async function ensureUserProfileWithMeta(
   return {profile: created, isNew: true};
 }
 
+// The app allows 12 characters; the server leaves room for names stored before.
+const MAX_DISPLAY_NAME_LENGTH = 40;
+const MAX_DESCRIPTION_LENGTH = 500;
+
 export const updateProfile = mutation({
   args: v.object({
     displayName: v.optional(v.string()),
@@ -143,10 +148,18 @@ export const updateProfile = mutation({
 
     const profile = await ensureUserProfile(ctx, userId, user.email as string);
 
-    if (args.displayName) {
+    const displayName = args.displayName?.trim();
+    if (
+      (displayName?.length ?? 0) > MAX_DISPLAY_NAME_LENGTH ||
+      (args.description?.length ?? 0) > MAX_DESCRIPTION_LENGTH
+    ) {
+      throw new ConvexError('profile_text_too_long');
+    }
+
+    if (displayName) {
       const existingProfile = await ctx.db
         .query('userProfiles')
-        .filter((q) => q.and(q.eq(q.field('displayName'), args.displayName)))
+        .withIndex('by_displayName', (q) => q.eq('displayName', displayName))
         .first();
 
       if (existingProfile && existingProfile._id !== profile?._id) {
@@ -154,16 +167,17 @@ export const updateProfile = mutation({
       }
     }
 
-    const profileData = {
-      ...args,
-      userId,
+    // `jobTitle` is accepted from older clients but not stored.
+    await ctx.db.patch(profile._id, {
       email: normalizeProfileEmail(user.email as string),
-      displayName: args.displayName ?? profile?.displayName ?? '',
-      level: profile?.level ?? 1, // 기존 레벨 유지 또는 초기값 설정
-      totalPoints: profile?.totalPoints ?? 0, // 기존 퀴즈 수 유지 또는 초기값 설정
-    } as Doc<'userProfiles'>;
-
-    await ctx.db.patch(profile._id, profileData);
+      ...(displayName ? {displayName} : {}),
+      ...(args.description === undefined
+        ? {}
+        : {description: args.description}),
+      ...(args.avatarUrlId === undefined
+        ? {}
+        : {avatarUrlId: args.avatarUrlId}),
+    });
     return profile._id;
   },
 });
@@ -196,7 +210,7 @@ export const deleteAccount = mutation({
 
     const profile = await ctx.db
       .query('userProfiles')
-      .withIndex('by_user', (q: any) => q.eq('userId', userId))
+      .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
 
     if (!profile) {
@@ -204,6 +218,18 @@ export const deleteAccount = mutation({
     }
 
     await ctx.db.patch(profile._id, {deletedAt: new Date().toISOString()});
+
+    // Sign out the other devices: a purchase there could not be granted any
+    // more. This device signs itself out after the call.
+    const identity = await ctx.auth.getUserIdentity();
+    const sessions = await ctx.runQuery(components.auth.public.listSessions, {
+      userId,
+    });
+    await ctx.runMutation(components.auth.public.revokeSessions, {
+      sessionIds: sessions
+        .map((session) => session.sessionId)
+        .filter((sessionId) => sessionId !== identity?.subject),
+    });
 
     return {success: true};
   },
@@ -221,7 +247,7 @@ export const checkIsDeletedUser = mutation({
       candidateEmails.map((email) =>
         ctx.db
           .query('userProfiles')
-          .withIndex('by_email', (q: any) => q.eq('email', email))
+          .withIndex('by_email', (q) => q.eq('email', email))
           .first(),
       ),
     );

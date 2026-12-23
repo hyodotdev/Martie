@@ -24,7 +24,10 @@ import ForceUpdateModal from '../src/modals/ForceUpdateModal';
 import FirstQuizModal from '../src/modals/FirstQuizModal';
 import {useOtaUpdate} from '../src/hooks/useOtaUpdate';
 import {useProductAnalytics} from '../src/hooks/useProductAnalytics';
-import {useStorePurchaseRecovery} from '../src/hooks/useStorePurchaseRecovery';
+import {
+  useServerPremium,
+  useStorePurchaseRecovery,
+} from '../src/hooks/useStorePurchaseRecovery';
 import {useAlternativeBillingRecovery} from '../src/hooks/useAlternativeBillingRecovery';
 import {
   logEvent,
@@ -128,6 +131,8 @@ function App(): JSX.Element | null {
       : undefined,
   });
   useStorePurchaseRecovery(connected && pathname !== '/purchase');
+  // The purchase screen records its own payments, with their price.
+  useServerPremium(connected && pathname !== '/purchase');
   const {checkPremium, isPremium} = useUserStore();
   const {bottom} = useSafeAreaInsets();
   const isMobileAdsReady = useAdConsentStore((state) => state.isMobileAdsReady);
@@ -374,24 +379,24 @@ function App(): JSX.Element | null {
               fontWeight: 'bold',
               color: theme.text.basic,
             },
-            headerLeft: ({canGoBack}) =>
-              canGoBack && (
-                <RectButton
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.back')}
-                  hitSlop={{top: 8, left: 8, right: 8, bottom: 8}}
-                  onPress={(pointerInside) =>
-                    pointerInside && (canGoBack ? back() : replace('/'))
-                  }
-                  style={css`
-                    padding: 8px;
-                    border-radius: 48px;
-                  `}
-                >
-                  <Icon name="CaretLeftBold" size={24} />
-                </RectButton>
-              ),
+            // A screen opened from a link has nothing behind it: go home.
+            headerLeft: ({canGoBack}) => (
+              <RectButton
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={t('common.back')}
+                hitSlop={{top: 8, left: 8, right: 8, bottom: 8}}
+                onPress={(pointerInside) =>
+                  pointerInside && (canGoBack ? back() : replace('/'))
+                }
+                style={css`
+                  padding: 8px;
+                  border-radius: 48px;
+                `}
+              >
+                <Icon name="CaretLeftBold" size={24} />
+              </RectButton>
+            ),
           }}
         >
           <Stack.Screen name="(tabs)" options={{headerShown: false}} />

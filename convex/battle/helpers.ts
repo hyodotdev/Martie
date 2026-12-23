@@ -19,8 +19,9 @@ import {
 } from './logic';
 
 const MAX_BULB_COUNT = 9999;
-// Categories a match draws from; only a short run of each is read.
+// Categories a match draws from, and the most quizzes read from each.
 const CATEGORIES_PER_MATCH = 3;
+const MAX_QUIZZES_PER_CATEGORY = 500;
 
 export async function getProfile(
   ctx: QueryCtx,
@@ -73,57 +74,20 @@ export function userIdOf(
   return role === 'host' ? battle.hostUserId : battle.guestUserId;
 }
 
-/**
- * A short run of a category's quizzes from a random point, wrapping to the
- * start when the run hits the end. The by_category index is ordered by
- * creation time, so this reads `count` quizzes however big the category is.
- */
-async function sampleCategory(
-  ctx: MutationCtx,
-  categoryId: Id<'categories'>,
-  count: number,
-): Promise<Doc<'quizzes'>[]> {
-  const inCategory = () =>
-    ctx.db
-      .query('quizzes')
-      .withIndex('by_category', (q) => q.eq('categoryId', categoryId));
-  const oldest = await inCategory().first();
-  const newest = await inCategory().order('desc').first();
-  if (!oldest || !newest) return [];
-
-  const pivot =
-    oldest._creationTime +
-    Math.random() * (newest._creationTime - oldest._creationTime);
-  const after = await ctx.db
-    .query('quizzes')
-    .withIndex('by_category', (q) =>
-      q.eq('categoryId', categoryId).gte('_creationTime', pivot),
-    )
-    .take(count);
-  if (after.length >= count) return after;
-  const before = await ctx.db
-    .query('quizzes')
-    .withIndex('by_category', (q) =>
-      q.eq('categoryId', categoryId).lt('_creationTime', pivot),
-    )
-    .take(count - after.length);
-  return [...after, ...before];
-}
-
 async function pickQuizIds(ctx: MutationCtx): Promise<Id<'quizzes'>[]> {
   const categories = shuffle(await ctx.db.query('categories').collect()).slice(
     0,
     CATEGORIES_PER_MATCH,
   );
   if (categories.length === 0) return [];
-  // Twice the questions needed, spread over the categories, so the shuffle
-  // still has room to mix them.
-  const perCategory = Math.ceil(
-    (BATTLE_QUESTION_COUNT * 2) / categories.length,
-  );
+  // Quizzes are seeded in bulk, so a random starting point in time would keep
+  // hitting the start of the same batch: read the category and shuffle it.
   const pools = await Promise.all(
     categories.map((category) =>
-      sampleCategory(ctx, category._id, perCategory),
+      ctx.db
+        .query('quizzes')
+        .withIndex('by_category', (q) => q.eq('categoryId', category._id))
+        .take(MAX_QUIZZES_PER_CATEGORY),
     ),
   );
   return shuffle(

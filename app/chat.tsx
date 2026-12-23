@@ -168,6 +168,8 @@ export default function Chat(): JSX.Element {
           }
           return messages;
         });
+      if (question)
+        conversationHistory.unshift({role: 'user', content: question});
 
       const reply = await askOnDeviceAi(currentMessage, conversationHistory);
 
@@ -181,7 +183,11 @@ export default function Chat(): JSX.Element {
     } catch (e) {
       logError(e, 'FAILED_TO_SEND_MESSAGE');
       setChatMessages((prev) =>
-        prev.filter((msg) => msg._id.toString() !== tempId),
+        prev.map((msg) =>
+          msg._id.toString() === tempId
+            ? {...msg, reply: t('chat.processingError')}
+            : msg,
+        ),
       );
     } finally {
       setLoading(false);

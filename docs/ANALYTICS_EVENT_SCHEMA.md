@@ -101,7 +101,6 @@ Key properties:
 
 - `source`
 - `platform`
-- `share_platform`
 
 ### Login Conversion
 

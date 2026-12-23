@@ -55,6 +55,8 @@ jest.mock('expo-router', () => ({
   Stack: {Screen: () => null},
   useRouter: () => ({
     back: mockBack,
+    canGoBack: () => true,
+    replace: jest.fn(),
   }),
 }));
 

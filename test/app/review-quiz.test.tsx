@@ -4,7 +4,8 @@ import React from 'react';
 
 import ReviewQuizPage from '../../app/review-quiz';
 
-const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
+const mockToastSuccess = jest.fn();
 const mockSetVolume = jest.fn();
 const mockUseQuery = jest.fn();
 const mockUseMutation = jest.fn();
@@ -91,7 +92,7 @@ jest.mock('expo-router', () => ({
     addListener: jest.fn(() => jest.fn()),
   }),
   useRouter: () => ({
-    replace: mockReplace,
+    dismissTo: mockDismissTo,
   }),
 }));
 
@@ -222,7 +223,7 @@ jest.mock('react-native-mmkv', () => ({
 
 jest.mock('@backpackapp-io/react-native-toast', () => ({
   toast: {
-    success: jest.fn(),
+    success: (...args: unknown[]) => mockToastSuccess(...args),
   },
 }));
 
@@ -293,7 +294,49 @@ describe('ReviewQuizPage session', () => {
     }
 
     expect(asked).toEqual(['a', 'b', 'c']);
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/articles');
+    expect(mockDismissTo).toHaveBeenCalledWith('/(tabs)/articles');
+  });
+});
+
+it('picks up the reviews that arrive once the sign-in is ready', async () => {
+  mockUseMutation.mockReturnValue(jest.fn(() => Promise.resolve()));
+  mockUseQuery.mockReturnValue([]);
+  const view = await render(<ReviewQuizPage />);
+  expect(screen.queryByTestId('quiz-view')).toBeNull();
+  mockUseQuery.mockReturnValue([
+    {quiz: reviewQuiz, reviewId: 'review-1', reviewStage: 0},
+  ]);
+  await view.rerender(<ReviewQuizPage />);
+  expect(screen.getByTestId('quiz-view').props.isLastQuestion).toBe(true);
+});
+
+describe('ReviewQuizPage result message', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockUseMutation.mockReturnValue(
+      jest.fn(() => Promise.resolve({mastered: false})),
+    );
+  });
+
+  it.each([
+    ['praises a review without a mistake', 0, 'quiz.scoreExcellent'],
+    ['asks to try again after a mistake', 1, "Let's try again later"],
+  ])('%s', async (_name, optionIndex, message) => {
+    mockUseQuery.mockReturnValue([
+      {quiz: reviewQuiz, reviewId: 'review-1', reviewStage: 0},
+    ]);
+    await render(<ReviewQuizPage />);
+
+    await act(() =>
+      screen
+        .getByTestId('quiz-view')
+        .props.onPressAnswer(reviewQuiz.options[optionIndex]),
+    );
+    await act(async () => {
+      await screen.getByTestId('quiz-view').props.onContinue();
+    });
+
+    expect(mockToastSuccess).toHaveBeenCalledWith(message);
   });
 });
 

@@ -18,6 +18,7 @@ import {useMMKVNumber} from 'react-native-mmkv';
 import {Storage} from '../src/utils/storage';
 import {withErrorBoundary} from '../src/hoc/withErrorBoundary';
 import {shuffle} from '../src/utils/array';
+import {t} from '../src/STRINGS';
 import {logError} from '../src/utils/error';
 import {logEvent, LOG_EVENTS, logScreenView} from '../src/utils/analytics';
 import {createSafeTimer} from '../src/utils/timerUtils';
@@ -69,6 +70,14 @@ function QuizPage({
   const audioTimerPlayer = useAudioPlayer(AUDIO_TIMER);
   const audioPianoPlayer = useAudioPlayer(AUDIO_PIANO);
   const [volume, setVolume] = useMMKVNumber(Storage.Volume);
+  const currentVolume =
+    typeof volume === 'number' && !Number.isNaN(volume) ? volume : 1;
+  const volumeAccessibilityLabel =
+    currentVolume === 1
+      ? t('common.volumeHigh')
+      : currentVolume === 0
+        ? t('common.volumeMuted')
+        : t('common.volumeMedium');
   const {replace} = useRouter();
   const navigation = useNavigation();
   const {theme} = useCPK();
@@ -342,19 +351,19 @@ function QuizPage({
         >
           <IconButton
             icon={
-              volume === 1
+              currentVolume === 1
                 ? 'SpeakerHigh'
-                : volume === 0
+                : currentVolume === 0
                   ? 'SpeakerSimpleSlash'
                   : 'SpeakerSimpleLow'
             }
             size="small"
             color="light"
             onPress={() => {
-              if (volume === 1) {
+              if (currentVolume === 1) {
                 safeSetAudioPlayerVolume(audioPianoPlayer, 0);
                 setVolume(0);
-              } else if (volume === 0) {
+              } else if (currentVolume === 0) {
                 safeSetAudioPlayerVolume(audioPianoPlayer, 0.5);
                 setVolume(0.5);
               } else {
@@ -366,6 +375,10 @@ function QuizPage({
               container: css`
                 padding: 6px;
               `,
+            }}
+            accessibilityLabel={volumeAccessibilityLabel}
+            touchableHighlightProps={{
+              accessibilityHint: t('common.changeVolume'),
             }}
           />
           <View
@@ -393,11 +406,6 @@ function QuizPage({
       </Header>
       <Content>
         <QuizView
-          style={css`
-            flex: 1;
-            align-self: stretch;
-            padding: 32px 24px 0px;
-          `}
           selectedOption={selectedOption}
           onContinue={handleContinue}
           onPressAnswer={handlePressAnswer}
@@ -439,7 +447,7 @@ const Content = styled.View`
 
 function QuizPageContainer(): JSX.Element {
   const {quizzes, isLoading, lastQuiz} = useQuizzes();
-  const {replace} = useRouter();
+  const {dismissTo} = useRouter();
   const [isQuizChanging, setIsQuizChanging] = useState(false);
   const [quizIndex, setQuizIndex] = useState(0);
   const {answers, clearAnswers} = useAnswerStore();
@@ -546,7 +554,7 @@ function QuizPageContainer(): JSX.Element {
         new Error('No practice quizzes available'),
         'QuizPage.noQuizzes',
       );
-      replace(HOME_ROUTE);
+      dismissTo(HOME_ROUTE);
       return;
     }
 
@@ -556,7 +564,7 @@ function QuizPageContainer(): JSX.Element {
         new Error(`Invalid practice quiz at index ${quizIndex}`),
         'QuizPage.invalidCurrentQuiz',
       );
-      replace(HOME_ROUTE);
+      dismissTo(HOME_ROUTE);
     }
   }, [
     currentQuiz,
@@ -565,7 +573,7 @@ function QuizPageContainer(): JSX.Element {
     isQuizChanging,
     quizIndex,
     quizzes?.length,
-    replace,
+    dismissTo,
   ]);
 
   // 로딩 상태 체크 (초기 로딩, 퀴즈 변경 중, 스토어 로딩 상태)

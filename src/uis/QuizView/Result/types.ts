@@ -1,3 +1,4 @@
+import type {CpkTheme} from 'cpk-ui';
 import {QuizWithDescriptions, QuizOptionWithDescription} from '../../../types';
 
 export type ResultProps = {
@@ -19,7 +20,7 @@ export type ResultUIProps = {
   bubbleAnimatedStyle: object;
   imageAnimatedStyle: object;
   buttonAnimatedStyle: object;
-  theme: any;
+  theme: CpkTheme;
   isCorrect: boolean;
   allowStudyInDetail: boolean;
   isLastQuestion: boolean;

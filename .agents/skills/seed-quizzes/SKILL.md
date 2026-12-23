@@ -15,6 +15,7 @@ Use `references/workflow.md` as the detailed schema, quality, duplicate-check, t
 4. Match existing seed file and Convex schema patterns.
 5. Add temporary seed code only when needed, then remove it after seeding.
 6. Run dev/prod Convex commands only when the user explicitly wants database writes.
+   Production commands also need the maintainer's go-ahead.
 7. Verify generated files and report cleanup status.
 
 ## Reference

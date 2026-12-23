@@ -5,30 +5,15 @@ import notifee, {
   type TimestampTrigger,
   TriggerType,
 } from '@notifee/react-native';
-import {
-  addDays,
-  addMinutes,
-  addYears,
-  differenceInCalendarDays,
-  isToday,
-  startOfDay,
-} from 'date-fns';
 import {t} from '../STRINGS';
 import {toast, ToastOptions} from '@backpackapp-io/react-native-toast';
 import {logError} from './error';
 import {logEvent, LOG_EVENTS} from './analytics';
 
-const NOTIFICATION_HOUR = 7;
 const NEXT_DAILY_READY_HOUR = 9;
-const MAX_TRIGGER_NOTIFICATION_COUNT = __DEV__ ? 2 : 30;
+const EARLIEST_DAY_END_HOUR = 12;
 const ANDROID_CHANNEL_ID = 'daily-saju';
 const NEXT_DAILY_READY_ID = 'next-daily-ready';
-
-type NotificationArgs = {
-  id: string;
-  title: string;
-  date: Date;
-};
 
 export type NotiPermissionSource =
   'onboarding' | 'settings' | 'd2_retry' | 'd3_retry' | 'other';
@@ -61,278 +46,24 @@ export async function requestNotificationPermission(
     return false;
   }
 
+  // The home screen asked for reminders before they were allowed, and it does
+  // not ask again until the next launch.
+  await queueStreakReminderChange(async () => {
+    if (isStreakReminderPending) await scheduleStreakReminders();
+  });
+
   return true;
 }
 
-export async function createDailyQuizNotifications(date?: Date): Promise<void> {
-  try {
-    const now = new Date();
-    const todayAt7AM = date || startOfDay(now);
-    todayAt7AM.setHours(NOTIFICATION_HOUR, 0, 0, 0);
-
-    // 알림 배열 생성
-    const notifications = Array.from(
-      {length: MAX_TRIGGER_NOTIFICATION_COUNT},
-      (_, index) => {
-        const notificationDate = addDays(startOfDay(now), index);
-        notificationDate.setHours(NOTIFICATION_HOUR, 0, 0, 0);
-
-        return {
-          id: `daily-quiz-${index + 1}`,
-          title: t('common.dailyQuizzesArrived'),
-          date: notificationDate,
-        };
-      },
-    );
-
-    await clearAllNotifications();
-
-    for (const [index, notification] of notifications.entries()) {
-      let notificationTime: Date;
-
-      if (__DEV__) {
-        // 개발 모드에서는 현재 시간 기준으로 1분씩 추가
-        notificationTime = addMinutes(now, index + 1);
-      } else {
-        // 실제 모드에서는 오전 7시 고정
-        notificationTime = notification.date;
-
-        // 오늘 알림이 오전 7시 이전이거나 현재 시간보다 과거라면 건너뛰기
-        if (
-          (isToday(notification.date) && notification.date < todayAt7AM) ||
-          notification.date <= now
-        ) {
-          console.log(
-            `알림 건너뜀: ${notification.id}, 예약 시간=${notification.date.toLocaleString()}`,
-          );
-          continue;
-        }
-      }
-
-      const details: Notification = {
-        id: notification.id,
-        title: notification.title,
-        android: {channelId: ANDROID_CHANNEL_ID},
-      };
-
-      const trigger: TimestampTrigger = {
-        type: TriggerType.TIMESTAMP,
-        timestamp: notificationTime.getTime(),
-      };
-
-      try {
-        await notifee.createTriggerNotification(details, trigger);
-
-        __DEV__ &&
-          console.log(
-            `알림 생성: ${notification.id}, 예약 시간=${notificationTime.toLocaleString()}`,
-          );
-      } catch (error: any) {
-        logError(error, 'createDailyQuizNotifications');
-      }
-    }
-  } catch (error: any) {
-    logError(error, 'createDailySQuizNotifications');
-  }
-}
-
-export async function createNotifications(
-  notifications: NotificationArgs[],
-  maxNotifications = MAX_TRIGGER_NOTIFICATION_COUNT,
-): Promise<NotificationArgs[]> {
-  const notificationArr: NotificationArgs[] = [];
-
-  try {
-    const processedNotifications = notifications.map((notification) => {
-      const now = new Date();
-
-      now.setHours(NOTIFICATION_HOUR, 0, 0, 0);
-
-      let nextDate = notification.date;
-
-      nextDate.setHours(NOTIFICATION_HOUR, 0, 0, 0);
-
-      let isAnniversary = false;
-      let anniversaryYear = 0;
-
-      while (nextDate.getTime() < now.getTime()) {
-        nextDate = addYears(nextDate, 1);
-        anniversaryYear += 1;
-        isAnniversary = true;
-      }
-
-      return {
-        ...notification,
-        date: nextDate,
-        isAnniversary,
-        anniversaryYear,
-      };
-    });
-
-    // Step 2: 가까운 날짜 기준으로 정렬하고 상위 {maxNotifications} 추출
-    const sortedNotifications = processedNotifications
-      .sort((a, b) => a.date.getTime() - b.date.getTime()) // 가까운 날짜 순으로 정렬
-      .slice(0, maxNotifications); // 상위 {maxNotifications}개만 가져오기
-
-    // Step 3: 새 알림 등록
-    for (const notification of sortedNotifications) {
-      const details: Notification = {
-        id: notification.id,
-        title: notification.isAnniversary
-          ? `${notification.title} (${notification.anniversaryYear}주년)`
-          : notification.title,
-        android: {channelId: ANDROID_CHANNEL_ID},
-      };
-
-      try {
-        const id = await createNotification(details, notification.date);
-
-        // 알림 등록 성공 시 배열에 추가
-        if (id) {
-          notificationArr.push({
-            id: notification.id,
-            title: notification.title,
-            date: notification.date,
-          });
-        }
-      } catch (error: Error | any) {
-        logError(error, 'createNotifications.item');
-      }
-    }
-
-    // Step 4: 결과 정렬 및 반환
-    const sortedResult = notificationArr
-      .sort((a, b) => a.date.getTime() - b.date.getTime())
-      .map((el) => ({
-        id: el.id,
-        title: el.title,
-        date: el.date,
-      }));
-
-    return sortedResult;
-  } catch (error: Error | any) {
-    logError(error, 'createNotifications');
-    return [];
-  }
-}
-
-export async function createNotification(
-  details: Notification,
-  date: Date,
-): Promise<string | undefined> {
-  const triggerNotifications = await notifee.getTriggerNotifications();
-
-  // 지난 날짜는 스킵
-  if (date.getTime() <= Date.now()) {
-    return;
-  }
-
-  const existingNotifications = triggerNotifications
-    .map((notification) => {
-      const noti = notification?.notification;
-
-      if (!noti.id) {
-        return null;
-      }
-
-      const trigger = notification.trigger as TimestampTrigger;
-
-      if (trigger.type === TriggerType.TIMESTAMP && trigger.timestamp) {
-        const id = noti.id;
-        const date = new Date(trigger.timestamp);
-
-        return {id, date};
-      }
-
-      return null;
-    })
-    .filter(Boolean) as {id: string; date: Date}[];
-
-  const now = new Date();
-  const dayDifference = differenceInCalendarDays(date, now);
-  let notificationTime: Date;
-
-  if (__DEV__) {
-    // __DEV__ 환경에서는 날짜 차이에 따라 분 추가
-    notificationTime = new Date();
-    notificationTime.setHours(
-      now.getHours(),
-      now.getMinutes(),
-      now.getSeconds(),
-    );
-
-    notificationTime = addMinutes(notificationTime, dayDifference);
-  } else {
-    notificationTime = date;
-    notificationTime.setHours(NOTIFICATION_HOUR, 0, 0, 0);
-  }
-
-  const trigger: TimestampTrigger = {
-    type: TriggerType.TIMESTAMP,
-    timestamp: notificationTime.getTime(),
-  };
-
-  if (existingNotifications.length < MAX_TRIGGER_NOTIFICATION_COUNT) {
-    // 알림이 {MAX_NOTIFICATION_COUNT}개 미만이면 새 알림 추가
-
-    return await notifee.createTriggerNotification(details, trigger);
-  } else {
-    existingNotifications.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-    const latestNotification = existingNotifications.pop();
-
-    if (
-      latestNotification &&
-      latestNotification.date.getTime() > notificationTime.getTime()
-    ) {
-      // 가장 늦은 알림 제거
-      await clearNotification(latestNotification.id);
-
-      // 새로운 알림 추가
-      return await notifee.createTriggerNotification(details, trigger);
-    }
-  }
-}
-
-export async function updateNotification({
-  id,
-  date,
-  detail,
-}: {
-  id: string;
-  date: Date;
-  detail: Notification;
-}): Promise<void> {
-  const notificationTime = new Date(date);
-
-  notificationTime.setHours(NOTIFICATION_HOUR, 0, 0, 0);
-
-  // 기존 알림을 제거
-  try {
-    await clearNotification(id);
-  } catch (error: Error | any) {
-    logError(error, 'updateNotification.clearNotification');
-  }
-
-  // 새로운 알림 등록
-  const trigger: TimestampTrigger = {
-    type: TriggerType.TIMESTAMP,
-    timestamp: notificationTime.getTime(),
-  };
-
-  await notifee.createTriggerNotification({...detail, id}, trigger);
-}
-
 /**
- * 스트릭 리마인더 알림 (다단계: 21:00 → 22:30 → 23:30)
+ * 스트릭 리마인더 알림 (다단계: 마감 3시간 → 1시간 30분 → 30분 전)
  *
- * 단일 21시 알림은 놓치기 쉽다 — 같은 날 짧은 간격으로 점점 톤을 올려
- * 자정 전 복구 기회를 늘린다 (PMF sprint #70).
+ * 단일 알림은 놓치기 쉽다 — 짧은 간격으로 점점 톤을 올려
+ * 복구 기회를 늘린다 (PMF sprint #70).
  */
 type StreakReminderStage = {
   id: string;
-  hour: number;
-  minute: number;
+  minutesBefore: number;
   titleKey:
     | 'daily.streakReminderTitle'
     | 'daily.streakReminderNudgeTitle'
@@ -346,28 +77,46 @@ type StreakReminderStage = {
 const STREAK_REMINDER_STAGES: StreakReminderStage[] = [
   {
     id: 'streak-reminder',
-    hour: 21,
-    minute: 0,
+    minutesBefore: 180,
     titleKey: 'daily.streakReminderTitle',
     bodyKey: 'daily.streakReminderBody',
   },
   {
     id: 'streak-reminder-nudge',
-    hour: 22,
-    minute: 30,
+    minutesBefore: 90,
     titleKey: 'daily.streakReminderNudgeTitle',
     bodyKey: 'daily.streakReminderNudgeBody',
   },
   {
     id: 'streak-reminder-urgent',
-    hour: 23,
-    minute: 30,
+    minutesBefore: 30,
     titleKey: 'daily.streakReminderUrgentTitle',
     bodyKey: 'daily.streakReminderUrgentBody',
   },
 ];
 
 const STREAK_REMINDER_IDS = STREAK_REMINDER_STAGES.map((s) => s.id);
+
+const MINUTE_MS = 60 * 1000;
+
+/** The daily quiz and the streak day change at 00:00 UTC. */
+function getNextUtcMidnight(now: Date): number {
+  return Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+  );
+}
+
+/**
+ * What the reminders count down to: the end of the streak day, or the local
+ * midnight before it where the day ends in the early morning.
+ */
+function getStreakReminderBase(now: Date): number {
+  const dayEnd = new Date(getNextUtcMidnight(now));
+  if (dayEnd.getHours() < EARLIEST_DAY_END_HOUR) dayEnd.setHours(0, 0, 0, 0);
+  return dayEnd.getTime();
+}
 
 /**
  * iOS refuses to schedule anything until the user allows notifications, and
@@ -393,6 +142,9 @@ async function prepareNotifications(): Promise<boolean> {
 // a cancel must not be overtaken by a schedule that started before it.
 let streakReminderQueue: Promise<void> = Promise.resolve();
 
+// Reminders were wanted while notifications were not allowed yet.
+let isStreakReminderPending = false;
+
 function queueStreakReminderChange(change: () => Promise<void>): Promise<void> {
   streakReminderQueue = streakReminderQueue.then(change, change);
   return streakReminderQueue;
@@ -404,7 +156,8 @@ export function createStreakReminderNotification(): Promise<void> {
 
 async function scheduleStreakReminders(): Promise<void> {
   try {
-    if (!(await prepareNotifications())) return;
+    isStreakReminderPending = !(await prepareNotifications());
+    if (isStreakReminderPending) return;
     const now = new Date();
 
     // 매번 다시 등록 — 단계별 시각이 바뀌었거나 어제분이 남아있을 수 있음.
@@ -420,12 +173,13 @@ async function scheduleStreakReminders(): Promise<void> {
     }
 
     for (const stage of STREAK_REMINDER_STAGES) {
-      const reminderTime = new Date(now);
-      reminderTime.setHours(stage.hour, stage.minute, 0, 0);
+      const minutes = stage.minutesBefore;
+      let reminderTime = getStreakReminderBase(now) - minutes * MINUTE_MS;
 
       // 해당 시각이 이미 지났으면 내일로
-      if (reminderTime.getTime() <= now.getTime()) {
-        reminderTime.setDate(reminderTime.getDate() + 1);
+      if (reminderTime <= now.getTime()) {
+        const nextDay = new Date(now.getTime() + 24 * 60 * MINUTE_MS);
+        reminderTime = getStreakReminderBase(nextDay) - minutes * MINUTE_MS;
       }
 
       const details: Notification = {
@@ -437,14 +191,29 @@ async function scheduleStreakReminders(): Promise<void> {
 
       const trigger: TimestampTrigger = {
         type: TriggerType.TIMESTAMP,
-        timestamp: reminderTime.getTime(),
+        timestamp: reminderTime,
       };
 
       await notifee.createTriggerNotification(details, trigger);
     }
-  } catch (error: any) {
+  } catch (error) {
     logError(error, 'createStreakReminderNotification');
   }
+}
+
+/**
+ * The first 09:00 local time at which the next daily quiz exists. Daily
+ * quizzes change at 00:00 UTC, which can be hours before or after local
+ * midnight.
+ */
+function getNextDailyReadyTime(now: Date): Date {
+  const nextDailyAt = getNextUtcMidnight(now);
+  const readyTime = new Date(nextDailyAt);
+  readyTime.setHours(NEXT_DAILY_READY_HOUR, 0, 0, 0);
+  if (readyTime.getTime() < nextDailyAt) {
+    readyTime.setDate(readyTime.getDate() + 1);
+  }
+  return readyTime;
 }
 
 export async function createNextDailyReadyNotification({
@@ -454,10 +223,7 @@ export async function createNextDailyReadyNotification({
 } = {}): Promise<void> {
   try {
     if (!(await prepareNotifications())) return;
-    const now = new Date();
-    const notificationTime = new Date(now);
-    notificationTime.setDate(notificationTime.getDate() + 1);
-    notificationTime.setHours(NEXT_DAILY_READY_HOUR, 0, 0, 0);
+    const notificationTime = getNextDailyReadyTime(new Date());
 
     try {
       await notifee.cancelTriggerNotification(NEXT_DAILY_READY_ID);
@@ -485,7 +251,7 @@ export async function createNextDailyReadyNotification({
       wrongCount,
       scheduledFor: notificationTime.toISOString(),
     });
-  } catch (error: any) {
+  } catch (error) {
     logError(error, 'createNextDailyReadyNotification');
   }
 }
@@ -501,58 +267,12 @@ export function cancelStreakReminderNotification(): Promise<void> {
 }
 
 async function removeStreakReminders(): Promise<void> {
+  isStreakReminderPending = false;
   for (const id of STREAK_REMINDER_IDS) {
     try {
       await notifee.cancelTriggerNotification(id);
     } catch {
       // ignore
     }
-  }
-}
-
-/**
- * 모든 알림 제거
- */
-export async function clearAllNotifications(): Promise<void> {
-  const notificationIds = await notifee.getTriggerNotificationIds();
-
-  for (const id of notificationIds) {
-    await notifee.cancelNotification(id);
-  }
-}
-
-/**
- * 특정 알림 ID 제거
- * @param id 알림 ID
- */
-export async function clearNotification(id: string): Promise<void> {
-  return await notifee.cancelNotification(id);
-}
-
-/**
- * 현재 등록된 알림을 콘솔에 출력
- */
-export async function logScheduledNotifications(): Promise<void> {
-  try {
-    const triggerNotifications = await notifee.getTriggerNotifications();
-
-    triggerNotifications.forEach((notification, index) => {
-      const {id, title} = notification.notification;
-      const trigger = notification.trigger as TimestampTrigger;
-
-      if (trigger.type === TriggerType.TIMESTAMP && trigger.timestamp) {
-        console.log(
-          `알림 ${index + 1}: ID=${id}, 제목="${title}", 예약 시간=${new Date(
-            trigger.timestamp,
-          ).toLocaleString()}`,
-        );
-      } else {
-        console.log(
-          `알림 ${index + 1}: ID=${id}, 제목="${title}", 예약된 트리거가 없습니다.`,
-        );
-      }
-    });
-  } catch (error: any) {
-    logError(error, 'logScheduledNotifications');
   }
 }

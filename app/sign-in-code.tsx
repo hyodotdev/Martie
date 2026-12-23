@@ -53,7 +53,7 @@ export default function SignInCode(): JSX.Element {
   const [showCode, setShowCode] = useState(false);
   const {back, navigate, replace, dismissAll} = useRouter();
   const params = useLocalSearchParams<{email: string}>();
-  const email = normalizeEmail(decodeURIComponent(params.email || ''));
+  const email = normalizeEmail(params.email || '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);

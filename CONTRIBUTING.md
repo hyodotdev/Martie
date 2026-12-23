@@ -35,16 +35,16 @@ I have read and agree to the Martie Contributor License Agreement (CLA.md).
 
 | Layer           | Choice                                                                       |
 | --------------- | ---------------------------------------------------------------------------- |
-| App             | [Expo](https://expo.dev) SDK 57, React Native 0.86, React 19                 |
+| App             | [Expo](https://expo.dev) SDK 58, React Native 0.88, React 19                 |
 | Routing         | [expo-router](https://docs.expo.dev/router/introduction) (typed routes)      |
 | Backend         | [Convex](https://convex.dev) — database, functions, crons, auth              |
-| Auth            | [Convex Auth](https://labs.convex.dev/auth) with email OTP via Resend        |
+| Auth            | [Convex Auth](https://labs.convex.dev/auth) with emailed sign-in links       |
 | UI              | [cpk-ui](https://github.com/crossplatformkorea/cpk-ui)                       |
-| Styling         | [kstyled](https://github.com/niceplugin/kstyled)                             |
+| Styling         | [kstyled](https://github.com/crossplatformkorea/kstyled)                     |
 | Lists           | [@shopify/flash-list](https://shopify.github.io/flash-list/) + pagination    |
 | Client state    | zustand + [react-native-mmkv](https://github.com/mrousavy/react-native-mmkv) |
 | Billing         | [expo-iap](https://github.com/hyochan/expo-iap) (OpenIAP), Toss, Naver Pay   |
-| Ads             | Unity LevelPlay                                                              |
+| Ads             | Unity LevelPlay (App Store, Google Play), AdMob (Fire OS, Horizon)           |
 | Analytics       | Firebase Analytics                                                           |
 | i18n            | i18n-js + expo-localization                                                  |
 | Tests           | jest + jest-expo + @testing-library/react-native                             |
@@ -79,14 +79,28 @@ bunx convex run seeds:insertCategories
 bunx convex run seeds:importAllQuizzes
 ```
 
+`importAllQuizzes` stores only the quiz structure from the seed file that
+`convex/seeds.ts` imports (`scripts/_seeds/<date>_quiz.ts`). The questions,
+options and explanations live in `quizLanguages`, and quizzes show no text
+without them. To load them:
+
+1. Paste the temporary `importLanguagesFromSeedData` action from step 5 of
+   `.agents/skills/seed-quizzes/references/workflow.md` into `convex/seeds.ts`,
+   with the same `<date>` in its two JSON imports.
+2. Once `convex dev` has pushed it, run
+   `bunx convex run seeds:importLanguagesFromSeedData` one time. It does not
+   check for duplicates.
+3. Remove the action again.
+
 Native builds (`bun ios`, `bun android`) run `expo prebuild` and need the
 Firebase config files above. `ios/` and `android/` are generated and ignored.
 
 ### Signing in during development
 
-Sign-in is email OTP. Outside production, Resend is skipped and the code is
-printed in the Convex logs. To use a fixed code on your own dev deployment,
-set both variables (there are no defaults):
+Sign-in uses an emailed link that works on the device that asked for it.
+Outside production no email is sent and the link is printed in the Convex logs.
+To sign in with a fixed 8-digit code on your own dev deployment instead (**Sign
+in with a code** in the app), set both variables (there are no defaults):
 
 ```bash
 bunx convex env set DEV_FIXED_OTP_EMAILS you@example.com
@@ -100,15 +114,15 @@ feature. None of them belong in the client or in git.
 
 | Variable                                                                                 | Used for                                                                              |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `ENVIRONMENT`                                                                            | `production` enables real email delivery and disables dev OTP                         |
-| `AUTH_RESEND_KEY`                                                                        | Sending OTP emails with Resend                                                        |
+| `ENVIRONMENT`                                                                            | `production` enables real email delivery and disables dev codes                       |
+| `AUTH_RESEND_KEY`                                                                        | Sending email with Resend                                                             |
 | `ADMIN_EMAILS`                                                                           | Comma-separated admin accounts (quiz submission review)                               |
-| `DEV_FIXED_OTP_EMAILS`, `DEV_FIXED_OTP_CODE`                                             | Fixed OTP for listed accounts, non-production only                                    |
-| `APP_REVIEW_FIXED_OTP_EMAILS`, `APP_REVIEW_FIXED_OTP_CODE`                               | Fixed OTP for store review accounts                                                   |
+| `DEV_FIXED_OTP_EMAILS`, `DEV_FIXED_OTP_CODE`                                             | Fixed code for listed accounts, non-production only                                   |
+| `APP_REVIEW_FIXED_OTP_EMAILS`, `APP_REVIEW_FIXED_OTP_CODE`                               | Fixed code for store review accounts                                                  |
 | `LEVELPLAY_S2S_PRIVATE_KEY`, `LEVELPLAY_S2S_MODE`                                        | Verifies LevelPlay rewarded-ad callbacks at `/levelplay/reward`; `grant` credits them |
+| `ADMOB_SSV_MODE`                                                                         | `grant` lets verified AdMob rewarded-ad callbacks at `/admob/reward` credit bulbs     |
 | `AMAZON_IAP_SHARED_SECRET`, `AMAZON_RVS_SANDBOX`                                         | Amazon Appstore receipt verification (RVS)                                            |
 | `ALLOW_TEST_BULB_GRANTS`                                                                 | Payment test tools may grant bulbs (never on production)                              |
-| `OPENAI_API_KEY`                                                                         | The "Ask Martie" chat                                                                 |
 | `GOOGLE_SERVICE_ACCOUNT_KEY`                                                             | Google Play purchase verification (service account JSON)                              |
 | `TOSS_SECRET_KEY`                                                                        | Toss Payments confirmation                                                            |
 | `NAVER_PAY_CLIENT_ID`, `NAVER_PAY_CLIENT_SECRET`, `NAVER_PAY_CHAIN_ID`, `NAVER_PAY_MODE` | Naver Pay confirmation                                                                |
@@ -128,6 +142,7 @@ Bun's own runner instead of jest).
 | `ios` / `android`   | Build and run on a simulator or device         |
 | `web`               | Web target                                     |
 | `lint` / `lint:all` | ESLint for source / source + translation files |
+| `lint:i18n:fix`     | Sort and format the translation files          |
 | `test`              | Unit tests (`jest --runInBand`)                |
 | `fix:deps`          | Realign dependency versions with the Expo SDK  |
 | `build:web`         | Static web export                              |
@@ -136,10 +151,10 @@ Releases run on Codemagic (`codemagic.yaml`), started by the GitHub **Release**
 workflow (`workflow_dispatch`) or a GitHub Release: a `v<version>` tag builds
 and uploads store binaries, and an `ota-*` tag publishes a JavaScript-only
 over-the-air update through [Codemagic Patch](https://patch.codemagic.io)
-(`codemagic-patch.config.json`, or `bun ota:release` locally). Every push also
-checks that the native iOS and Android projects still build. `eas:*` scripts
-build and submit with the maintainer's EAS project directly. Forks need their own (see
-[Running your own copy](#running-your-own-copy)).
+(`codemagic-patch.config.json`, or `bun ota:release` locally). Pull requests
+that target `main` also check that the native iOS and Android projects still
+build. `eas:*` scripts build with the maintainer's EAS project directly. Forks
+need their own (see [Running your own copy](#running-your-own-copy)).
 
 Before opening a pull request, run what CI runs
 (`.github/workflows/ci.yml`):
@@ -148,7 +163,12 @@ Before opening a pull request, run what CI runs
 bun lint:all
 bunx tsc --noEmit
 bun run test
+bun run test:stores
 ```
+
+`bun install` sets up git hooks with [husky](https://typicode.github.io/husky/):
+`pre-commit` runs `bun lint:all` and `bun tsc --noEmit`, and `commit-msg` checks
+the message with commitlint. The tests run in CI, not in a hook.
 
 ## Repository layout
 
@@ -212,6 +232,5 @@ Security issues: do not open a public issue. See [`SECURITY.md`](./SECURITY.md).
 You may build and modify Martie under the AGPL. To publish a fork, use your
 own name, icon, bundle identifiers, Convex deployment, Firebase project, EAS
 project (`app.config.ts`) and ad/payment accounts — see
-[`TRADEMARKS.md`](./TRADEMARKS.md). The values in `app.config.ts`,
-`src/utils/levelPlayConfig.ts` and `public/.well-known/` belong to the
-official app and are public by design (they ship in every binary).
+[`TRADEMARKS.md`](./TRADEMARKS.md). The values in `app.config.ts` and
+`ads.config.js` belong to the official app and are public by design (they ship in every binary).

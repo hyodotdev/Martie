@@ -1,6 +1,5 @@
 import {styled, css} from 'kstyled';
-import {useRouter, useLocalSearchParams} from 'expo-router';
-import {Stack} from 'expo-router';
+import {Stack, useRouter, useLocalSearchParams} from 'expo-router';
 import {Button, Typography, useCPK} from 'cpk-ui';
 import {
   ComponentProps,
@@ -60,7 +59,7 @@ function QuizFinal(): JSX.Element {
     lastQuizKey,
     quizCount = '0',
   } = params;
-  const {replace} = useRouter();
+  const {dismissTo, replace} = useRouter();
   const hasPassedBoolean = hasPassed === 'true';
   const pointNumber = typeof point === 'string' ? parseInt(point, 10) : point;
   const safePointNumber = Number.isFinite(pointNumber) ? pointNumber : 0;
@@ -81,13 +80,14 @@ function QuizFinal(): JSX.Element {
   const updateLevel = useMutation(api.user.mutations.updateUserLevel);
   const completionSyncStartedRef = useRef(false);
   const navigationStartedRef = useRef(false);
-  const replaceRef = useRef(replace);
+  const isCapturingRef = useRef(false);
+  const routerRef = useRef({dismissTo, replace});
   const [pendingRoute, setPendingRoute] = useState<RouteTarget | null>(null);
   const [reachedLevel, setReachedLevel] = useState<number | null>(null);
 
   useEffect(() => {
-    replaceRef.current = replace;
-  }, [replace]);
+    routerRef.current = {dismissTo, replace};
+  }, [dismissTo, replace]);
 
   useEffect(() => {
     if (!__DEV__)
@@ -110,7 +110,9 @@ function QuizFinal(): JSX.Element {
           });
         }
 
-        if (lastQuizKey) {
+        // The server remembers it for players; the device only for guests, or
+        // the next account here would start where this one stopped.
+        if (lastQuizKey && !isAuthenticated) {
           setLastQuizKeyCursor(lastQuizKey);
         }
 
@@ -166,7 +168,12 @@ function QuizFinal(): JSX.Element {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
       timeout = setTimeout(() => {
-        replaceRef.current(pendingRoute);
+        if (pendingRoute === '/quiz') {
+          routerRef.current.replace(pendingRoute);
+        } else {
+          // Home is already below; replacing would stack a second one.
+          routerRef.current.dismissTo(pendingRoute);
+        }
       }, 80);
     });
 
@@ -177,10 +184,11 @@ function QuizFinal(): JSX.Element {
   }, [pendingRoute]);
 
   const capture = async (): Promise<void> => {
-    if (!resultViewRef.current) {
+    if (!resultViewRef.current || isCapturingRef.current) {
       return;
     }
 
+    isCapturingRef.current = true;
     try {
       const uri = await captureRef(resultViewRef, {
         format: 'png',
@@ -199,6 +207,9 @@ function QuizFinal(): JSX.Element {
       }
     } catch (error) {
       logError(error);
+      toast.error(t('error.tryAgain'));
+    } finally {
+      isCapturingRef.current = false;
     }
   };
 

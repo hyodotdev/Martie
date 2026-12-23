@@ -1,9 +1,9 @@
-import {Alert, Linking, Platform} from 'react-native';
+import {Alert} from 'react-native';
 
 import {t} from '../STRINGS';
-import {APP_STORE_URLS} from './constants';
 import {logEvent} from './analytics';
 import {storage, Storage} from './storage';
+import {openMartieStore} from './storeLinks';
 
 const REVIEW_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_REVIEW_ASK_COUNT = 3;
@@ -31,10 +31,7 @@ export function requestAppReviewIfEligible(reason: ReviewReason): void {
       text: t('reviewPrompt.action'),
       onPress: () => {
         logEvent('app_review_prompt_accepted', {reason});
-        const storeUrl = Platform.select(APP_STORE_URLS);
-        if (storeUrl) {
-          void Linking.openURL(storeUrl);
-        }
+        void openMartieStore();
       },
     },
   ]);
