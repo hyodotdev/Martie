@@ -148,6 +148,7 @@ export default function BattleEntryCard({onPress}: Props): JSX.Element {
           styles={{
             container: css`
               height: 44px;
+              padding: 0 24px;
             `,
             text: css`
               font-size: 15px;

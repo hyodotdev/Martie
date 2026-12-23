@@ -114,6 +114,7 @@ export default function ReviewCard({pendingCount, onPress}: Props): JSX.Element 
           styles={{
             container: css`
               height: 44px;
+              padding: 0 24px;
               border-width: 0;
             `,
             text: css`

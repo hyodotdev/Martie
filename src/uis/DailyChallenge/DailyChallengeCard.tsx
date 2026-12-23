@@ -102,6 +102,7 @@ export default function DailyChallengeCard({
           styles={{
             container: css`
               height: 44px;
+              padding: 0 24px;
               border-width: 0;
               background-color: ${theme.bg.basic};
             `,
