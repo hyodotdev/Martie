@@ -5,6 +5,7 @@
   "ios": {
     "CFBundleDisplayName": "マティ",
     "NSMicrophoneUsageDescription": "マーティは音を再生するだけで、録音はしません。",
+    "NSPhotoLibraryUsageDescription": "マーティは写真ライブラリを読み取りません。",
     "NSUserTrackingUsageDescription": "アプリがパーソナライズされた広告を提供するために、他の企業のアプリやウェブサイトでのユーザーの活動を追跡する許可を求めています。ユーザーの興味を理解することで、より関連性の高い広告を提供できます。ユーザーは設定からいつでもこの許可を取り消すことができます。"
   }
 }

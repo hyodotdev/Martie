@@ -339,6 +339,10 @@ export default ({config}: ConfigContext): ExpoConfig => ({
     supportsTablet: true,
     googleServicesFile: './GoogleService-Info.plist',
     infoPlist: {
+      // expo-image and expo-file-system reference the photo library, and App
+      // Store uploads may be refused without a text for it.
+      NSPhotoLibraryUsageDescription:
+        'Martie does not read your photo library.',
       NSUserTrackingUsageDescription:
         "App requests permission to track your activity across other companies' apps and websites to provide personalized ads. By understanding your interests, we can deliver ads that are more relevant to you. Users can revoke this permission at any time in the settings.",
       CFBundleAllowMixedLocalizations: true,
