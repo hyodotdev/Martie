@@ -113,7 +113,13 @@ console links out (`bun run test:stores` checks this file).
   "Add Upcoming Version" can hold Amazon's own "Certification completed
   successfully" instead of the review account, and the reviewer then cannot
   get past the sign-in code screen (2.9.1 was rejected for this). Copy the
-  text from the Fire OS version page.
+  text from the Fire OS version page, where the first text field holds the
+  release notes and the second one the testing instructions.
+- Reload the page and check that the testing instructions are still there. A
+  draft reopened from a rejected version can refuse to save them without
+  showing an error (seen with 2.9.2). "Delete Upcoming Version" followed by
+  "Add Upcoming Version" makes a draft that saves, and it accepts the same
+  build number if that build was never submitted.
 - The Vega WebView leaves DOM storage off unless `domStorageEnabled` is set.
   Without it `localStorage` is null and the web app renders a blank screen.
 - Amazon's Cloud App Program streams Fire TV apps that Amazon selects to Vega
