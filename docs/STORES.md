@@ -51,6 +51,13 @@ console links out (`bun run test:stores` checks this file).
   binary from the edit and uploading the APK works, and the device targeting
   has to be set again.
 - Amazon takes each versionCode once (`error_apk_version_already_uploaded`).
+- The APK must carry the app's public key (`AppstoreAuthenticationKey.pem`,
+  "View public key" on the version page). Without it the Appstore SDK logs
+  `DATA_AUTH_KEY_LOAD_FAILURE: CERT_NOT_FOUND` and the app cannot connect to
+  the store, so nothing can be bought. The
+  EAS production environment holds it as `AMAZON_APPSTORE_KEY_BASE64`, and
+  `amazon-production` fails when the APK lacks it. Builds up to 2.9.1 shipped
+  without it.
 - Every write returns `412 Precondition Failed` while a version is in review,
   so ship the next Fire OS version only after the previous one is live.
 - A rejected upcoming version stays open as "Pending Action", and the API
@@ -102,6 +109,11 @@ console links out (`bun run test:stores` checks this file).
   "No binary found with encryptedBinaryId" error. Delete the rejected build's
   file on that page, then select the Vega Fire TV models for the new file; a
   new file starts with no devices selected.
+- Check **Testing instructions** right before submitting. A draft made with
+  "Add Upcoming Version" can hold Amazon's own "Certification completed
+  successfully" instead of the review account, and the reviewer then cannot
+  get past the sign-in code screen (2.9.1 was rejected for this). Copy the
+  text from the Fire OS version page.
 - The Vega WebView leaves DOM storage off unless `domStorageEnabled` is set.
   Without it `localStorage` is null and the web app renders a blank screen.
 - Amazon's Cloud App Program streams Fire TV apps that Amazon selects to Vega

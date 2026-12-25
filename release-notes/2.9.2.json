@@ -1,0 +1,16 @@
+{
+  "en": "Today's quiz now moves on to the new day even while the app stays open, and reminders arrive before your streak ends, wherever you live. Battles are steadier: your room waits while you send the invite, and rematches connect better. Leagues rank everyone by the same standings. Interrupted purchases and renewals are restored more reliably, and we fixed texts in every language and tablet layouts.",
+  "ko": "앱을 켜 둔 채 날짜가 바뀌어도 오늘의 퀴즈가 새 문제로 넘어가고, 연속 기록 알림은 어느 나라에서든 끊기기 전에 와요. 배틀은 초대를 보내는 동안 방이 기다려 주고, 재대결 연결도 좋아졌어요. 리그 순위는 모두 같은 기준으로 매겨요. 중간에 끊긴 구매와 갱신을 더 잘 복구하고, 여러 언어의 문구와 태블릿 화면도 다듬었어요.",
+  "ja": "アプリを開いたまま日付が変わっても、今日のクイズが新しい問題に切り替わります。ストリークの通知は、どの国でも途切れる前に届きます。バトルは招待を送る間も部屋が待ち、再戦もつながりやすくなりました。リーグの順位は全員同じ基準で決まります。途切れた購入や更新もより確実に復元し、各言語の文章とタブレット画面も整えました。",
+  "de": "Das Quiz des Tages wechselt jetzt auch bei geöffneter App zum neuen Tag, und Erinnerungen kommen überall, bevor deine Serie endet. Duelle sind stabiler: Dein Raum wartet, während du die Einladung verschickst, und Revanchen klappen besser. In der Liga gilt für alle dieselbe Rangliste. Unterbrochene Käufe und Verlängerungen werden zuverlässiger wiederhergestellt, Texte und Tablet-Ansichten sind verbessert.",
+  "es": "El cuestionario de hoy pasa al nuevo día aunque la app siga abierta, y los avisos llegan antes de que termine tu racha, vivas donde vivas. Las batallas son más estables: la sala espera mientras envías la invitación y las revanchas se conectan mejor. La liga clasifica a todos igual. Las compras y renovaciones interrumpidas se recuperan mejor, y corregimos textos y pantallas de tableta.",
+  "fr": "Le quiz du jour passe au nouveau jour même si l'app reste ouverte, et les rappels arrivent avant la fin de votre série, où que vous viviez. Les duels sont plus stables : votre salle attend pendant l'envoi de l'invitation et les revanches se connectent mieux. La ligue classe tout le monde de la même façon. Achats et renouvellements interrompus sont mieux rétablis, textes et écrans de tablette corrigés.",
+  "th": "ควิซวันนี้เปลี่ยนเป็นข้อใหม่เมื่อขึ้นวันใหม่แม้เปิดแอปค้างไว้ และการแจ้งเตือนจะมาก่อนสตรีกของคุณสิ้นสุดไม่ว่าอยู่ที่ไหน แบทเทิลเสถียรขึ้น: ห้องจะรอระหว่างที่คุณส่งคำเชิญ และการแข่งซ้ำเชื่อมต่อได้ดีขึ้น ลีกจัดอันดับทุกคนด้วยเกณฑ์เดียวกัน กู้คืนการซื้อและการต่ออายุที่ค้างได้ดีขึ้น พร้อมแก้ข้อความและหน้าจอแท็บเล็ต",
+  "tw": "即使 App 一直開著，換日後今日測驗也會換成新題目；不論你住在哪裡，提醒都會在連勝結束前送達。對戰更穩定：傳送邀請時房間會等你，再戰也更容易連線。聯盟以相同標準為所有人排名。中斷的購買與續訂能更可靠地恢復，也修正了各語言的文字與平板畫面。",
+  "vi": "Câu đố hôm nay chuyển sang ngày mới ngay cả khi ứng dụng vẫn mở, và lời nhắc đến trước khi chuỗi của bạn kết thúc, dù bạn ở đâu. Trận đấu ổn định hơn: phòng sẽ đợi khi bạn gửi lời mời và đấu lại dễ kết nối hơn. Giải đấu xếp hạng mọi người theo cùng một chuẩn. Giao dịch mua và gia hạn bị gián đoạn được khôi phục tốt hơn, văn bản và màn hình máy tính bảng cũng được sửa.",
+  "stores": {
+    "horizon": {
+      "en": "Today's quiz now moves on to the new day even while the app stays open, and reminders arrive before your streak ends, wherever you live. Battles are steadier: your room waits while you send the invite, and rematches connect better. Leagues rank everyone by the same standings. We also fixed texts in every language and layouts on large screens."
+    }
+  }
+}

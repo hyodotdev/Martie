@@ -258,6 +258,7 @@ function LeaguePage(): JSX.Element {
           <Typography.Body3
             style={css`
               color: #ef4444;
+              margin-left: auto;
             `}
           >
             ↓ {demoteZoneLabel}

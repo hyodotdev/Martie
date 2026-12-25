@@ -83,7 +83,11 @@ function ResultMobile({
                       gap: 2px;
                     `}
                   >
-                    <Typography.Heading5>
+                    <Typography.Heading5
+                      style={css`
+                        text-align: center;
+                      `}
+                    >
                       {selectedOption.description}
                     </Typography.Heading5>
                     <Typography.Heading5
@@ -109,7 +113,11 @@ function ResultMobile({
                     >
                       {t('common.isIncorrect')}
                     </Typography.Heading5>
-                    <Typography.Heading5>
+                    <Typography.Heading5
+                      style={css`
+                        text-align: center;
+                      `}
+                    >
                       {t('common.answerIs', {
                         answer: quiz.options.find(
                           (opt: QuizOptionWithDescription) => opt.isAnswer,
