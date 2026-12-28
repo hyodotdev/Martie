@@ -1,6 +1,6 @@
 {
   "name": "martie",
-  "version": "2.9.2",
+  "version": "2.9.3",
   "main": "expo-router/entry",
   "scripts": {
     "prepare": "husky || true",
