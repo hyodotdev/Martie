@@ -35,6 +35,12 @@ console links out (`bun run test:stores` checks this file).
   version starts with the previous version's text, so set it explicitly.
 - Builds declare `ITSAppUsesNonExemptEncryption: false` (`app.config.ts`), so
   export compliance needs no answer per build.
+- The app name, subtitle and keywords change only with a new version. Creating
+  that version adds a second app info record in `PREPARE_FOR_SUBMISSION`; set
+  the name and subtitle there, not on the live one.
+- `app-store-submit.mjs --submit` creates a missing version and submits it in
+  the same run. To change the listing, create the version first, edit it, then
+  run the script.
 
 ## Google Play
 
@@ -155,5 +161,8 @@ console links out (`bun run test:stores` checks this file).
   compare with `[[ ... == [Tt]rue ]]`.
 - `CM_TAG` is set only for tag webhooks. Builds that `android-production`
   starts through the API find their tag with `git tag --points-at HEAD`.
+- A `v*` tag starts both `ios-production` and `android-production`, and the
+  Android one sends Fire OS to review. For an App Store only release, start
+  `ios-production` by hand from `main` without a tag.
 - The team runs one build at a time, so a store release queues behind open
   pull request checks.
